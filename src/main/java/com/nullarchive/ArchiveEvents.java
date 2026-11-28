@@ -72,6 +72,15 @@ public final class ArchiveEvents {
     private static int worldTraceTypeCount(CompoundTag data) {
         return Integer.bitCount(data.getInt(WORLD_TRACE_FLAGS_KEY) & 31);
     }
+    private static String fieldConvergenceStatus(Player player, CompoundTag data) {
+        if (data.getBoolean("nullarchive_world_convergence_recorded")) return "RECORDED";
+        boolean activeHere = data.getBoolean("nullarchive_world_signal_active")
+                && data.getInt("nullarchive_world_signal_type") == 5
+                && data.getString("nullarchive_world_signal_dimension").equals(player.level().dimension().location().toString())
+                && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires");
+        if (activeHere) return "ACTIVE — scan with EMF, then record";
+        return worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED";
+    }
     private static int shardResonanceCount(CompoundTag data) {
         return Integer.bitCount(data.getInt(SHARD_RESONANCE_KEY) & 15);
     }
@@ -238,7 +247,9 @@ public final class ArchiveEvents {
             player.displayClientMessage(Component.literal("ROOM 0 // " + roomZeroStatus), false);
             player.displayClientMessage(Component.literal("SHARD RESONANCE // " + shardResonanceCount(data) + "/4 // Not part of the evidence catalogue."), false);
             player.displayClientMessage(Component.literal("OBSERVER TRACE // " + observerCaptureCount(data) + "/4 // Use the Field Recorder while the silhouette is within 12 blocks."), false);
-            player.displayClientMessage(Component.literal("FIELD CONVERGENCE // " + (data.getBoolean("nullarchive_world_convergence_recorded") ? "RECORDED" : worldTraceTypeCount(data) >= 5 ? "READY — use the Null Shard in the Overworld" : "LOCKED — index five distinct field frequencies")), false);
+            player.displayClientMessage(Component.literal("FIELD CONVERGENCE // " + fieldConvergenceStatus(player, data)
+                    + (worldTraceTypeCount(data) >= 5 && !data.getBoolean("nullarchive_world_convergence_recorded")
+                    && !data.getBoolean("nullarchive_world_signal_active") ? " — use the Null Shard in the Overworld" : "")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
@@ -277,7 +288,7 @@ public final class ArchiveEvents {
                             + " // Observer Traces " + observerCaptureCount(data) + "/4"
                             + " // World Traces " + data.getInt("nullarchive_world_trace_count")
                             + " // Field Frequencies " + worldTraceTypeCount(data) + "/5"
-                            + " // Convergence " + (data.getBoolean("nullarchive_world_convergence_recorded") ? "RECORDED" : worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED")
+                            + " // Convergence " + fieldConvergenceStatus(player, data)
                             + " // Room 0 Playback " + (data.getBoolean("nullarchive_room_zero_playback") ? "COMPLETE"
                             : data.getBoolean("nullarchive_room_zero_clue") ? (data.getInt(PHASE_KEY) >= 6 ? "READY" : "LOCKED")
                             : data.getBoolean("nullarchive_room_zero") ? "RECORD 000 REQUIRED" : "NOT OPEN")), false);
