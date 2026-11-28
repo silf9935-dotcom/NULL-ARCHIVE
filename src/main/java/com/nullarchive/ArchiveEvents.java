@@ -818,47 +818,54 @@ public final class ArchiveEvents {
             }
         }
 
-        // A world anomaly must first be localized with the EMF Reader, then recorded nearby.
+        // An active Overworld residue owns the recorder interaction until it is captured or expires.
+        // Never let an attempted field recording accidentally advance the facility tape sequence.
         if (data.getBoolean("nullarchive_world_signal_active")
-                && data.getBoolean("nullarchive_world_signal_scanned")
                 && data.getString("nullarchive_world_signal_dimension").equals(event.getLevel().dimension().location().toString())) {
             long now = event.getLevel().getGameTime();
-            if (now < data.getLong("nullarchive_world_signal_expires")) {
-                BlockPos signalPos = new BlockPos(data.getInt("nullarchive_world_signal_x"),
-                        data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"));
-                if (event.getEntity().blockPosition().distSqr(signalPos) > 64.0) {
-                    event.setCanceled(true);
-                    event.getEntity().displayClientMessage(Component.literal(
-                            "WORLD TRACE // Signal localized. Move within eight blocks before recording."), false);
-                    return;
-                }
-                event.setCanceled(true);
+            event.setCanceled(true);
+            if (now >= data.getLong("nullarchive_world_signal_expires")) {
                 data.putBoolean("nullarchive_world_signal_active", false);
                 data.putBoolean("nullarchive_world_signal_scanned", false);
-                int traceCount = data.getInt("nullarchive_world_trace_count") + 1;
-                data.putInt("nullarchive_world_trace_count", traceCount);
-                String[] traceNames = {"FOOTSTEP RESIDUE", "IMPOSSIBLE TONE", "VISUAL TRACE",
-                        "ARCHIVE PING", "STATIC FALL", "FIELD CONVERGENCE"};
-                int traceType = Math.max(0, Math.min(5, data.getInt("nullarchive_world_signal_type")));
-                if (traceType < 5) data.putInt(WORLD_TRACE_FLAGS_KEY,
-                        data.getInt(WORLD_TRACE_FLAGS_KEY) | (1 << traceType));
-                boolean convergenceTrace = traceType == 5;
-                if (convergenceTrace) data.putBoolean("nullarchive_world_convergence_recorded", true);
-                event.getEntity().displayClientMessage(Component.literal(convergenceTrace
-                        ? "FIELD CONVERGENCE // All five frequencies collapse into one location. The Null Shard is silent again. Total field traces: " + traceCount + "."
-                        : "WORLD TRACE // " + traceNames[traceType] + " preserved. Total field traces: " + traceCount
-                                + " // Unique frequencies: " + worldTraceTypeCount(data) + "/5. The recording contains a location, not a voice."), false);
-                event.getLevel().playSound(null, signalPos, ModSounds.TAPE_CLICK.get(),
-                        SoundSource.PLAYERS, 0.8F, 0.42F);
-                event.getLevel().playSound(null, signalPos, ModSounds.ARCHIVE_PULSE.get(),
-                        SoundSource.PLAYERS, 0.55F, 0.75F);
-                if (event.getLevel() instanceof ServerLevel serverLevel)
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, signalPos.getX() + 0.5,
-                            signalPos.getY() + 0.8, signalPos.getZ() + 0.5, 14, 0.25, 0.45, 0.25, 0.08);
+                event.getEntity().displayClientMessage(Component.literal(
+                        "WORLD TRACE // The residue faded before it could be preserved. The next recording will be a facility tape."), false);
+                return;
+            }
+            if (!data.getBoolean("nullarchive_world_signal_scanned")) {
+                event.getEntity().displayClientMessage(Component.literal(
+                        "WORLD TRACE // The residue is not localized. Sweep the area with the EMF Reader before recording."), false);
+                return;
+            }
+            BlockPos signalPos = new BlockPos(data.getInt("nullarchive_world_signal_x"),
+                    data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"));
+            if (event.getEntity().blockPosition().distSqr(signalPos) > 64.0) {
+                event.getEntity().displayClientMessage(Component.literal(
+                        "WORLD TRACE // Signal localized. Move within eight blocks before recording."), false);
                 return;
             }
             data.putBoolean("nullarchive_world_signal_active", false);
             data.putBoolean("nullarchive_world_signal_scanned", false);
+            int traceCount = data.getInt("nullarchive_world_trace_count") + 1;
+            data.putInt("nullarchive_world_trace_count", traceCount);
+            String[] traceNames = {"FOOTSTEP RESIDUE", "IMPOSSIBLE TONE", "VISUAL TRACE",
+                    "ARCHIVE PING", "STATIC FALL", "FIELD CONVERGENCE"};
+            int traceType = Math.max(0, Math.min(5, data.getInt("nullarchive_world_signal_type")));
+            if (traceType < 5) data.putInt(WORLD_TRACE_FLAGS_KEY,
+                    data.getInt(WORLD_TRACE_FLAGS_KEY) | (1 << traceType));
+            boolean convergenceTrace = traceType == 5;
+            if (convergenceTrace) data.putBoolean("nullarchive_world_convergence_recorded", true);
+            event.getEntity().displayClientMessage(Component.literal(convergenceTrace
+                    ? "FIELD CONVERGENCE // All five frequencies collapse into one location. The Null Shard is silent again. Total field traces: " + traceCount + "."
+                    : "WORLD TRACE // " + traceNames[traceType] + " preserved. Total field traces: " + traceCount
+                            + " // Unique frequencies: " + worldTraceTypeCount(data) + "/5. The recording contains a location, not a voice."), false);
+            event.getLevel().playSound(null, signalPos, ModSounds.TAPE_CLICK.get(),
+                    SoundSource.PLAYERS, 0.8F, 0.42F);
+            event.getLevel().playSound(null, signalPos, ModSounds.ARCHIVE_PULSE.get(),
+                    SoundSource.PLAYERS, 0.55F, 0.75F);
+            if (event.getLevel() instanceof ServerLevel serverLevel)
+                serverLevel.sendParticles(ParticleTypes.PORTAL, signalPos.getX() + 0.5,
+                        signalPos.getY() + 0.8, signalPos.getZ() + 0.5, 14, 0.25, 0.45, 0.25, 0.08);
+            return;
         }
 
         if (phase >= PHASE_MESSAGES.length && isInsideRoomZero(event.getEntity(), data)) {
