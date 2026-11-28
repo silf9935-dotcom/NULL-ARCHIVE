@@ -64,7 +64,7 @@ The Observer's phase-gated silhouette can be recorded with the Field Recorder wh
 
 The separate Overworld anomaly layer now leaves a short-lived, investigable residue after each ambient event. It runs only in the Overworld; the per-player playtime threshold advances only while the player is there. The first 2,400 Overworld ticks are quiet, after which rare cosmetic events can occur. Each event stores its type, block position, dimension, and a 600-tick expiry in player persistent data.
 
-The investigation uses two existing devices in sequence:
+The investigation uses two existing devices in sequence. While a residue is active, Field Recorder input is reserved for that trace: using it before EMF localization or after the signal expires cannot accidentally advance the legacy facility tape sequence. New random anomalies wait while an active residue is pending, preventing an unfinished trace from being overwritten.
 
 1. Use the EMF Reader within eight blocks of the active residue. It reports a strength reading and rough direction, then marks that event as localized.
 2. While still within eight blocks, use the Field Recorder to preserve the trace. If the player has moved too far away, the recorder asks them to approach; if the 600-tick window expires, the residue is discarded.
