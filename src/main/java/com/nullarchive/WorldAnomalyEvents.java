@@ -44,6 +44,9 @@ public final class WorldAnomalyEvents {
         // Let the player settle into an ordinary world before the first anomaly.
         if (played < 2400L) return;
         long now = level.getGameTime();
+        // Do not overwrite an active residue, especially a player-triggered Field Convergence.
+        // The player must have the full 30-second window to localize and record it.
+        if (data.getBoolean("nullarchive_world_signal_active")) return;
         if (now < data.getLong(NEXT_EVENT)) return;
         if (player.getRandom().nextInt(12000) != 0) return;
 
