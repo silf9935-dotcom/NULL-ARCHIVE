@@ -68,6 +68,10 @@ public final class ArchiveEvents {
 
     private static final String SHARD_RESONANCE_KEY = "nullarchive_shard_resonance_flags";
     private static final String OBSERVER_CAPTURE_KEY = "nullarchive_observer_capture_flags";
+    private static final String WORLD_TRACE_FLAGS_KEY = "nullarchive_world_trace_flags";
+    private static int worldTraceTypeCount(CompoundTag data) {
+        return Integer.bitCount(data.getInt(WORLD_TRACE_FLAGS_KEY) & 31);
+    }
     private static int shardResonanceCount(CompoundTag data) {
         return Integer.bitCount(data.getInt(SHARD_RESONANCE_KEY) & 15);
     }
@@ -205,7 +209,7 @@ public final class ArchiveEvents {
             int flags = data.getInt(EVIDENCE_FLAGS_KEY);
             if (flags == 0) flags = (1 << Math.min(data.getInt(EVIDENCE_KEY), 5)) - 1;
             player.displayClientMessage(Component.literal("FIELD JOURNAL // NULL ARCHIVE"), false);
-            player.displayClientMessage(Component.literal("Recordings: " + phase + "/6 // Unique clues: " + evidenceCount(data) + "/8 // Instability: " + data.getInt(INSTABILITY_KEY) + "% // Breaches: " + data.getInt(BREACH_COUNT_KEY) + " // Observer encounters " + data.getInt("nullarchive_observer_count") + " // Captured traces: " + observerCaptureCount(data) + "/4 // World traces: " + data.getInt("nullarchive_world_trace_count")), false);
+            player.displayClientMessage(Component.literal("Recordings: " + phase + "/6 // Unique clues: " + evidenceCount(data) + "/8 // Instability: " + data.getInt(INSTABILITY_KEY) + "% // Breaches: " + data.getInt(BREACH_COUNT_KEY) + " // Observer encounters " + data.getInt("nullarchive_observer_count") + " // Captured traces: " + observerCaptureCount(data) + "/4 // World traces: " + data.getInt("nullarchive_world_trace_count") + " // Unique frequencies: " + worldTraceTypeCount(data) + "/5"), false);
             player.displayClientMessage(Component.literal((phase >= 1 ? "[RECORDED]" : "[LOCKED]") + " 01 — Evidence Tape"), false);
             player.displayClientMessage(Component.literal((phase >= 2 ? "[RECORDED]" : "[LOCKED]") + " 02 — Basement"), false);
             player.displayClientMessage(Component.literal((phase >= 3 ? "[RECORDED]" : "[LOCKED]") + " 03 — Observation"), false);
@@ -234,6 +238,7 @@ public final class ArchiveEvents {
             player.displayClientMessage(Component.literal("ROOM 0 // " + roomZeroStatus), false);
             player.displayClientMessage(Component.literal("SHARD RESONANCE // " + shardResonanceCount(data) + "/4 // Not part of the evidence catalogue."), false);
             player.displayClientMessage(Component.literal("OBSERVER TRACE // " + observerCaptureCount(data) + "/4 // Use the Field Recorder while the silhouette is within 12 blocks."), false);
+            player.displayClientMessage(Component.literal("FIELD CONVERGENCE // " + (data.getBoolean("nullarchive_world_convergence_recorded") ? "RECORDED" : worldTraceTypeCount(data) >= 5 ? "READY — use the Null Shard in the Overworld" : "LOCKED — index five distinct field frequencies")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
@@ -271,6 +276,8 @@ public final class ArchiveEvents {
                             + " // Shard Resonances " + shardResonanceCount(data) + "/4"
                             + " // Observer Traces " + observerCaptureCount(data) + "/4"
                             + " // World Traces " + data.getInt("nullarchive_world_trace_count")
+                            + " // Field Frequencies " + worldTraceTypeCount(data) + "/5"
+                            + " // Convergence " + (data.getBoolean("nullarchive_world_convergence_recorded") ? "RECORDED" : worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED")
                             + " // Room 0 Playback " + (data.getBoolean("nullarchive_room_zero_playback") ? "COMPLETE"
                             : data.getBoolean("nullarchive_room_zero_clue") ? (data.getInt(PHASE_KEY) >= 6 ? "READY" : "LOCKED")
                             : data.getBoolean("nullarchive_room_zero") ? "RECORD 000 REQUIRED" : "NOT OPEN")), false);
@@ -831,11 +838,16 @@ public final class ArchiveEvents {
                 int traceCount = data.getInt("nullarchive_world_trace_count") + 1;
                 data.putInt("nullarchive_world_trace_count", traceCount);
                 String[] traceNames = {"FOOTSTEP RESIDUE", "IMPOSSIBLE TONE", "VISUAL TRACE",
-                        "ARCHIVE PING", "STATIC FALL"};
-                int traceType = Math.max(0, Math.min(4, data.getInt("nullarchive_world_signal_type")));
-                event.getEntity().displayClientMessage(Component.literal(
-                        "WORLD TRACE // " + traceNames[traceType] + " preserved. Total field traces: " + traceCount
-                                + ". The recording contains a location, not a voice."), false);
+                        "ARCHIVE PING", "STATIC FALL", "FIELD CONVERGENCE"};
+                int traceType = Math.max(0, Math.min(5, data.getInt("nullarchive_world_signal_type")));
+                if (traceType < 5) data.putInt(WORLD_TRACE_FLAGS_KEY,
+                        data.getInt(WORLD_TRACE_FLAGS_KEY) | (1 << traceType));
+                boolean convergenceTrace = traceType == 5;
+                if (convergenceTrace) data.putBoolean("nullarchive_world_convergence_recorded", true);
+                event.getEntity().displayClientMessage(Component.literal(convergenceTrace
+                        ? "FIELD CONVERGENCE // All five frequencies collapse into one location. The Null Shard is silent again. Total field traces: " + traceCount + "."
+                        : "WORLD TRACE // " + traceNames[traceType] + " preserved. Total field traces: " + traceCount
+                                + " // Unique frequencies: " + worldTraceTypeCount(data) + "/5. The recording contains a location, not a voice."), false);
                 event.getLevel().playSound(null, signalPos, ModSounds.TAPE_CLICK.get(),
                         SoundSource.PLAYERS, 0.8F, 0.42F);
                 event.getLevel().playSound(null, signalPos, ModSounds.ARCHIVE_PULSE.get(),
@@ -970,8 +982,8 @@ public final class ArchiveEvents {
                     data.putLong("nullarchive_world_emf_cooldown", worldNow + 20);
                     data.putBoolean("nullarchive_world_signal_scanned", true);
                     String[] worldLabels = {"Footstep residue", "Impossible tone", "Visual trace",
-                            "Archive ping", "Static fall"};
-                    int worldType = Math.max(0, Math.min(4, data.getInt("nullarchive_world_signal_type")));
+                            "Archive ping", "Static fall", "CONVERGENCE // Five frequencies overlap"};
+                    int worldType = Math.max(0, Math.min(5, data.getInt("nullarchive_world_signal_type")));
                     int worldStrength = worldDistance <= 4 ? 5 : worldDistance <= 9 ? 4
                             : worldDistance <= 16 ? 3 : worldDistance <= 36 ? 2 : 1;
                     String worldDirection = worldSignal.getX() > player.blockPosition().getX() ? "ahead"
@@ -1423,6 +1435,50 @@ public final class ArchiveEvents {
             return;
         }
         data.putLong("nullarchive_shard_cooldown", now + 20);
+        if (event.getLevel().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+                && worldTraceTypeCount(data) >= 5) {
+            if (data.getBoolean("nullarchive_world_convergence_recorded")) {
+                event.getEntity().displayClientMessage(Component.literal("FIELD CONVERGENCE // The five frequencies have already been joined. The shard has nothing left to reveal."), false);
+                return;
+            }
+            boolean activeOverworldSignal = data.getBoolean("nullarchive_world_signal_active")
+                    && data.getString("nullarchive_world_signal_dimension").equals(event.getLevel().dimension().location().toString());
+            if (activeOverworldSignal && now < data.getLong("nullarchive_world_signal_expires")) {
+                event.getEntity().displayClientMessage(Component.literal(
+                        data.getInt("nullarchive_world_signal_type") == 5
+                                ? "FIELD CONVERGENCE // The joined signal is already active. Localize it with the EMF Reader, then record it."
+                                : "NULL SHARD // Another field residue is still active. Preserve it or wait for it to fade before joining the frequencies."), false);
+                return;
+            }
+            if (activeOverworldSignal) {
+                data.putBoolean("nullarchive_world_signal_active", false);
+                data.putBoolean("nullarchive_world_signal_scanned", false);
+            }
+            float yaw = event.getEntity().getYRot() * ((float) Math.PI / 180F);
+            BlockPos convergencePos = BlockPos.containing(
+                    event.getEntity().getX() - Math.sin(yaw) * 5.0,
+                    event.getEntity().getY(),
+                    event.getEntity().getZ() + Math.cos(yaw) * 5.0);
+            data.putBoolean("nullarchive_world_signal_active", true);
+            data.putBoolean("nullarchive_world_signal_scanned", false);
+            data.putInt("nullarchive_world_signal_x", convergencePos.getX());
+            data.putInt("nullarchive_world_signal_y", convergencePos.getY());
+            data.putInt("nullarchive_world_signal_z", convergencePos.getZ());
+            data.putString("nullarchive_world_signal_dimension", event.getLevel().dimension().location().toString());
+            data.putLong("nullarchive_world_signal_expires", now + 600L);
+            data.putInt("nullarchive_world_signal_type", 5);
+            event.getEntity().displayClientMessage(Component.literal(
+                    "FIELD CONVERGENCE // Five distinct frequencies answer at once. A joined residue has formed behind you. Find it with the EMF Reader and preserve it with the Field Recorder within 30 seconds."), false);
+            event.getLevel().playSound(null, convergencePos, ModSounds.SIGNAL_DISTORTION.get(),
+                    SoundSource.PLAYERS, 0.85F, 0.22F);
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.PORTAL, convergencePos.getX() + 0.5,
+                        convergencePos.getY() + 0.8, convergencePos.getZ() + 0.5, 28, 0.35, 0.5, 0.35, 0.12);
+                serverLevel.sendParticles(ParticleTypes.ASH, convergencePos.getX() + 0.5,
+                        convergencePos.getY() + 1.0, convergencePos.getZ() + 0.5, 16, 0.5, 0.35, 0.5, 0.005);
+            }
+            return;
+        }
         int phase = data.getInt(PHASE_KEY);
         int evidence = evidenceCount(data);
         String response = phase < 4
