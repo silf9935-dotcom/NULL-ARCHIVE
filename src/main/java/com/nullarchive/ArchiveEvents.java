@@ -1006,6 +1006,11 @@ public final class ArchiveEvents {
                             SoundSource.PLAYERS, 0.65F, 0.65F + worldStrength * 0.1F);
                     return;
                 }
+                player.displayClientMessage(Component.literal(
+                        "WORLD EMF // A residue is active, but beyond eight blocks. Sweep the nearby area before scanning facility signals."), false);
+                event.getLevel().playSound(null, player.blockPosition(), ModSounds.ARCHIVE_PULSE.get(),
+                        SoundSource.PLAYERS, 0.4F, 0.85F);
+                return;
             }
         }
         if (!data.contains("nullarchive_facility_x")
