@@ -58,7 +58,7 @@ public final class WorldAnomalyEvents {
     private static void triggerEvent(Player player, ServerLevel level, int tier) {
         int event = player.getRandom().nextInt(tier == 0 ? 2 : 5);
         float yaw = player.getYRot() * ((float) Math.PI / 180.0F);
-        Vec3 behind = player.position().add(-Math.sin(yaw) * 5.0, 0.0, Math.cos(yaw) * 5.0);
+        Vec3 behind = player.position().add(Math.sin(yaw) * 5.0, 0.0, -Math.cos(yaw) * 5.0);
         Vec3 side = player.position().add(Math.cos(yaw) * 6.0, 0.0, Math.sin(yaw) * 6.0);
         Vec3 signalPosition = switch (event) {
             case 0 -> behind;
