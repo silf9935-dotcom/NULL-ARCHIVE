@@ -1468,9 +1468,9 @@ public final class ArchiveEvents {
             }
             float yaw = event.getEntity().getYRot() * ((float) Math.PI / 180F);
             BlockPos convergencePos = BlockPos.containing(
-                    event.getEntity().getX() - Math.sin(yaw) * 5.0,
+                    event.getEntity().getX() + Math.sin(yaw) * 5.0,
                     event.getEntity().getY(),
-                    event.getEntity().getZ() + Math.cos(yaw) * 5.0);
+                    event.getEntity().getZ() - Math.cos(yaw) * 5.0);
             data.putBoolean("nullarchive_world_signal_active", true);
             data.putBoolean("nullarchive_world_signal_scanned", false);
             data.putInt("nullarchive_world_signal_x", convergencePos.getX());
