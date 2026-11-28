@@ -80,10 +80,11 @@ public final class ArchiveEvents {
     private static String fieldConvergenceStatus(Player player, CompoundTag data) {
         if (data.getBoolean("nullarchive_world_convergence_recorded")) return "RECORDED";
         boolean activeHere = data.getBoolean("nullarchive_world_signal_active")
-                && data.getInt("nullarchive_world_signal_type") == 5
                 && data.getString("nullarchive_world_signal_dimension").equals(player.level().dimension().location().toString())
                 && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires");
-        if (activeHere) return "ACTIVE — scan with EMF, then record";
+        if (activeHere) return data.getInt("nullarchive_world_signal_type") == 5
+                ? "ACTIVE — scan with EMF, then record"
+                : "WAITING — preserve the active residue first";
         return worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED";
     }
     private static int shardResonanceCount(CompoundTag data) {
