@@ -72,6 +72,11 @@ public final class ArchiveEvents {
     private static int worldTraceTypeCount(CompoundTag data) {
         return Integer.bitCount(data.getInt(WORLD_TRACE_FLAGS_KEY) & 31);
     }
+    private static boolean playerHasItem(Player player, net.minecraft.world.item.Item item) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+            if (player.getInventory().getItem(slot).is(item)) return true;
+        return false;
+    }
     private static String fieldConvergenceStatus(Player player, CompoundTag data) {
         if (data.getBoolean("nullarchive_world_convergence_recorded")) return "RECORDED";
         boolean activeHere = data.getBoolean("nullarchive_world_signal_active")
@@ -861,14 +866,28 @@ public final class ArchiveEvents {
             String[] traceNames = {"FOOTSTEP RESIDUE", "IMPOSSIBLE TONE", "VISUAL TRACE",
                     "ARCHIVE PING", "STATIC FALL", "FIELD CONVERGENCE"};
             int traceType = Math.max(0, Math.min(5, data.getInt("nullarchive_world_signal_type")));
+            int uniqueBefore = worldTraceTypeCount(data);
             if (traceType < 5) data.putInt(WORLD_TRACE_FLAGS_KEY,
                     data.getInt(WORLD_TRACE_FLAGS_KEY) | (1 << traceType));
+            int uniqueAfter = worldTraceTypeCount(data);
             boolean convergenceTrace = traceType == 5;
             if (convergenceTrace) data.putBoolean("nullarchive_world_convergence_recorded", true);
+            String shardRewardMessage = "";
+            if (!convergenceTrace && uniqueBefore < 5 && uniqueAfter == 5
+                    && !data.getBoolean("nullarchive_world_shard_rewarded")) {
+                data.putBoolean("nullarchive_world_shard_rewarded", true);
+                if (playerHasItem(event.getEntity(), ModItems.NULL_SHARD.get())) {
+                    shardRewardMessage = " The Null Shard in your inventory answers the fifth frequency.";
+                } else if (event.getLevel() instanceof ServerLevel serverLevel) {
+                    drop(serverLevel, event.getEntity().blockPosition(), ModItems.NULL_SHARD.get());
+                    shardRewardMessage = " A Null Shard has materialized at your feet.";
+                }
+            }
             event.getEntity().displayClientMessage(Component.literal(convergenceTrace
                     ? "FIELD CONVERGENCE // All five frequencies collapse into one location. The Null Shard is silent again. Total field traces: " + traceCount + "."
                     : "WORLD TRACE // " + traceNames[traceType] + " preserved. Total field traces: " + traceCount
-                            + " // Unique frequencies: " + worldTraceTypeCount(data) + "/5. The recording contains a location, not a voice."), false);
+                            + " // Unique frequencies: " + uniqueAfter + "/5. The recording contains a location, not a voice."
+                            + shardRewardMessage), false);
             event.getLevel().playSound(null, signalPos, ModSounds.TAPE_CLICK.get(),
                     SoundSource.PLAYERS, 0.8F, 0.42F);
             event.getLevel().playSound(null, signalPos, ModSounds.ARCHIVE_PULSE.get(),
