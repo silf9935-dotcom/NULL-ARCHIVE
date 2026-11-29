@@ -73,7 +73,7 @@ A successful capture increments the separate `nullarchive_world_trace_count` tot
 
 ## Optional Overworld pattern triangulation
 
-Each of the five ordinary signal types remembers its latest captured block position until a stable pattern is found. If three different frequency positions are pairwise within 48 horizontal blocks, their averaged location is indexed as a separate WORLD PATTERN. The stored site is shown in `/archivejournal` and `/nullarchive status`; it is not a standard clue, a sixth frequency, or part of facility progression.
+Each of the five ordinary signal types remembers its latest captured block position until a stable pattern is found. If three different frequency positions are pairwise within 48 horizontal blocks, their averaged location is indexed as a separate WORLD PATTERN. The journal reports the pattern state without revealing its coordinates; the operator-only `/nullarchive status` exposes the stored site for debugging. It is not a standard clue, a sixth frequency, or part of facility progression.
 
 After the five-frequency reward provides a Null Shard, using it in the Overworld prioritizes an unlocked, unrecorded Pattern Echo. The echo is created at the stored cluster center for 600 ticks (30 seconds), rather than behind the player. Unlike ordinary residues, EMF provides a coarse compass bearing and distance band while the echo is more than eight blocks away. Within eight blocks it localizes the residue normally; the Field Recorder must then preserve it within the same radius. A successful Pattern Echo adds one to the total World Traces count and sets `nullarchive_world_pattern_recorded`. The shard is not consumed. Once the pattern is recorded, the next shard use can create the existing Field Convergence residue behind the player.
 
@@ -81,7 +81,7 @@ Older saves retain their five-frequency flags and total trace count, but those f
 
 ## Replay and authority
 
-- `/archivejournal` shows recording progress, all eight standard clue slots, ending requirements, access states, Room 0 state and optional playback status, Observer Trace capture count, World Pattern status and its stored site coordinates, and the current next-step/afterword hint.
+- `/archivejournal` shows recording progress, all eight standard clue slots, ending requirements, access states, Room 0 state and optional playback status, Observer Trace capture count, World Pattern status and an EMF-bearing hint, and the current next-step/afterword hint.
 - `/nullarchive status` reports the player's progression, instability, breach count, access state, ending state, Room 0 playback state, and optional Observer Trace captures, World Pattern status/site coordinates, and Overworld Field Convergence state (permission level 2).
 - `/nullarchive reset` resets player progression and investigation triggers. It retains the generated facility coordinates. If a facility is tracked, the command refuses to reset from another dimension so it cannot discard the information needed to restore world changes. Run it in the facility's dimension to restore the Sealed Door, Room 0 passage, final-tape Rift mutations, and tracked Basement/Observation/Incident Lab/Sealed Wing/Rift ambient mutations to their generated baseline. Arbitrary player edits and unrelated world blocks are not reverted.
 - `/nullarchive generate` builds a new seven-room facility around the command executor and moves them into Intake. It replaces blocks in its footprint and creates new item drops, so rerunning it duplicates drops.
