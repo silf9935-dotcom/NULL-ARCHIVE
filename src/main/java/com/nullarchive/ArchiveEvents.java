@@ -76,10 +76,9 @@ public final class ArchiveEvents {
         return "nullarchive_world_trace_" + type + "_" + axis;
     }
     private static void rememberWorldTracePosition(CompoundTag data, int type, BlockPos position) {
-        if (type < 0 || type >= 5) return;
-        String xKey = worldTraceCoordinateKey(type, "x");
-        if (data.contains(xKey)) return;
-        data.putInt(xKey, position.getX());
+        if (type < 0 || type >= 5 || data.getBoolean("nullarchive_world_pattern_unlocked")) return;
+        // Keep the latest position for each frequency until a stable three-signal cluster is found.
+        data.putInt(worldTraceCoordinateKey(type, "x"), position.getX());
         data.putInt(worldTraceCoordinateKey(type, "y"), position.getY());
         data.putInt(worldTraceCoordinateKey(type, "z"), position.getZ());
     }
