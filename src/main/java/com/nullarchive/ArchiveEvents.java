@@ -159,6 +159,9 @@ public final class ArchiveEvents {
         if (activeHere) return data.getInt("nullarchive_world_signal_type") == 5
                 ? "ACTIVE — scan with EMF, then record"
                 : "WAITING — preserve the active residue first";
+        if (data.getBoolean("nullarchive_world_pattern_unlocked")
+                && !data.getBoolean("nullarchive_world_pattern_recorded"))
+            return "WAITING — record the indexed World Pattern first";
         return worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED";
     }
     private static int shardResonanceCount(CompoundTag data) {
