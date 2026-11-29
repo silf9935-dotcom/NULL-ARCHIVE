@@ -129,6 +129,7 @@ public final class ArchiveEvents {
         if (activeHere && data.getInt("nullarchive_world_signal_type") == 6) return "ACTIVE — scan with EMF, then record";
         if (activeHere) return "WAITING — preserve the active field residue first";
         if (worldTraceTypeCount(data) < 5) return "INDEXED — collect all five frequencies to receive a Null Shard";
+        if (!playerHasItem(player, ModItems.NULL_SHARD.get())) return "READY — recover a Null Shard";
         return "READY — use the Null Shard to replay the clustered location";
     }
     private static String worldBearing(BlockPos from, BlockPos to) {
@@ -334,7 +335,9 @@ public final class ArchiveEvents {
                     + (worldTraceTypeCount(data) >= 5 && !data.getBoolean("nullarchive_world_convergence_recorded")
                     && !data.getBoolean("nullarchive_world_signal_active") ? " — use the Null Shard in the Overworld" : "")), false);
             player.displayClientMessage(Component.literal("WORLD PATTERN // " + worldPatternStatus(player, data)
-                    + " // Site: " + worldPatternCoordinates(data)), false);
+                    + (data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && !data.getBoolean("nullarchive_world_pattern_recorded")
+                    ? " // Use the Null Shard; EMF will reveal the bearing." : "")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
