@@ -119,6 +119,11 @@ public final class ArchiveEvents {
                 + data.getInt("nullarchive_world_pattern_y") + ", "
                 + data.getInt("nullarchive_world_pattern_z");
     }
+    private static String worldPatternSiteStatus(CompoundTag data) {
+        if (!data.getBoolean("nullarchive_world_pattern_unlocked")) return "LOCKED";
+        if (!data.getBoolean("nullarchive_world_pattern_recorded")) return "AWAITING PATTERN ECHO";
+        return data.getBoolean("nullarchive_world_pattern_site_examined") ? "EXAMINED" : "UNEXAMINED";
+    }
     private static String worldPatternStatus(Player player, CompoundTag data) {
         if (data.getBoolean("nullarchive_world_pattern_recorded")) return "RECORDED";
         if (!data.getBoolean("nullarchive_world_pattern_unlocked")) return "LOCKED — three distinct frequencies must overlap within 48 horizontal blocks";
@@ -338,6 +343,10 @@ public final class ArchiveEvents {
                     + (data.getBoolean("nullarchive_world_pattern_unlocked")
                     && !data.getBoolean("nullarchive_world_pattern_recorded")
                     ? " // Use the Null Shard; EMF will reveal the bearing." : "")), false);
+            player.displayClientMessage(Component.literal("PATTERN SITE // " + worldPatternSiteStatus(data)
+                    + (data.getBoolean("nullarchive_world_pattern_recorded")
+                    && !data.getBoolean("nullarchive_world_pattern_site_examined")
+                    ? " // Return to the indexed location and use the Null Shard on nearby ground." : "")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
@@ -379,6 +388,7 @@ public final class ArchiveEvents {
                             + " // Convergence " + fieldConvergenceStatus(player, data)
                             + " // World Pattern " + worldPatternStatus(player, data)
                             + " @ " + worldPatternCoordinates(data)
+                            + " // Pattern Site " + worldPatternSiteStatus(data)
                             + " // Room 0 Playback " + (data.getBoolean("nullarchive_room_zero_playback") ? "COMPLETE"
                             : data.getBoolean("nullarchive_room_zero_clue") ? (data.getInt(PHASE_KEY) >= 6 ? "READY" : "LOCKED")
                             : data.getBoolean("nullarchive_room_zero") ? "RECORD 000 REQUIRED" : "NOT OPEN")), false);
@@ -1496,6 +1506,33 @@ public final class ArchiveEvents {
         Player player = event.getEntity();
         CompoundTag data = player.getPersistentData();
         BlockPos pos = event.getPos();
+
+        // After preserving a Pattern Echo, the player can inspect the indexed site itself.
+        // This is a separate optional discovery and never enters the eight-clue catalogue.
+        if (net.minecraft.world.level.Level.OVERWORLD.equals(event.getLevel().dimension())
+                && data.getBoolean("nullarchive_world_pattern_recorded")
+                && !data.getBoolean("nullarchive_world_pattern_site_examined")
+                && data.getString("nullarchive_world_pattern_dimension")
+                .equals(event.getLevel().dimension().location().toString())) {
+            BlockPos patternSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            if (pos.distSqr(patternSite) <= 9.0) {
+                event.setCanceled(true);
+                data.putBoolean("nullarchive_world_pattern_site_examined", true);
+                player.displayClientMessage(Component.literal(
+                        "PATTERN SITE // Three timestamps overlap beneath this ground. Each recording was made from a different direction. The fourth imprint is newer: your recorder switching on before you arrived. SITE RECORD 01/01."), false);
+                event.getLevel().playSound(null, pos, ModSounds.ARCHIVE_PULSE.get(),
+                        SoundSource.BLOCKS, 0.75F, 0.55F);
+                if (event.getLevel() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5,
+                            pos.getY() + 1.0, pos.getZ() + 0.5, 18, 0.3, 0.55, 0.3, 0.08);
+                    serverLevel.sendParticles(ParticleTypes.ASH, pos.getX() + 0.5,
+                            pos.getY() + 0.8, pos.getZ() + 0.5, 10, 0.25, 0.25, 0.25, 0.005);
+                }
+                return;
+            }
+        }
+
         var block = event.getLevel().getBlockState(pos).getBlock();
 
         int flag;
@@ -1627,10 +1664,10 @@ public final class ArchiveEvents {
                 data.putInt("nullarchive_world_signal_z", patternPos.getZ());
                 data.putString("nullarchive_world_signal_dimension",
                         data.getString("nullarchive_world_pattern_dimension"));
-                data.putLong("nullarchive_world_signal_expires", now + 600L);
+                data.putLong("nullarchive_world_signal_expires", now + 3600L);
                 data.putInt("nullarchive_world_signal_type", 6);
                 event.getEntity().displayClientMessage(Component.literal(
-                        "WORLD PATTERN // Three distinct residues have converged on a remembered location. The echo is active for 30 seconds. Follow the EMF bearing, localize it within eight blocks, then record it."), false);
+                        "WORLD PATTERN // Three distinct residues have converged on a remembered location. The echo is active for three minutes. Follow the EMF bearing, localize it within eight blocks, then record it."), false);
                 event.getLevel().playSound(null, patternPos, ModSounds.SIGNAL_DISTORTION.get(),
                         SoundSource.PLAYERS, 0.8F, 0.32F);
                 if (event.getLevel() instanceof ServerLevel serverLevel) {
