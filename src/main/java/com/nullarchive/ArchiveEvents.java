@@ -168,6 +168,10 @@ public final class ArchiveEvents {
         if (data.getBoolean("nullarchive_world_pattern_unlocked")
                 && !data.getBoolean("nullarchive_world_pattern_recorded"))
             return "WAITING — record the indexed World Pattern first";
+        if (data.getBoolean("nullarchive_world_pattern_unlocked")
+                && data.getBoolean("nullarchive_world_pattern_recorded")
+                && !data.getBoolean("nullarchive_world_pattern_site_examined"))
+            return "WAITING — inspect the Pattern Site first";
         return worldTraceTypeCount(data) >= 5 ? "READY" : "LOCKED";
     }
     private static int shardResonanceCount(CompoundTag data) {
@@ -1676,6 +1680,13 @@ public final class ArchiveEvents {
                     serverLevel.sendParticles(ParticleTypes.ASH, patternPos.getX() + 0.5,
                             patternPos.getY() + 1.0, patternPos.getZ() + 0.5, 12, 0.45, 0.35, 0.45, 0.005);
                 }
+                return;
+            }
+            if (data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && data.getBoolean("nullarchive_world_pattern_recorded")
+                    && !data.getBoolean("nullarchive_world_pattern_site_examined")) {
+                event.getEntity().displayClientMessage(Component.literal(
+                        "PATTERN SITE // The shard keeps pointing back to the indexed ground. Return to the recorded location and inspect it before calling the five frequencies together."), false);
                 return;
             }
             if (worldTraceTypeCount(data) >= 5) {
