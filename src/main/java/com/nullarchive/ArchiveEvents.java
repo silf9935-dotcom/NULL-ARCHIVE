@@ -1684,7 +1684,8 @@ public final class ArchiveEvents {
             }
             if (data.getBoolean("nullarchive_world_pattern_unlocked")
                     && data.getBoolean("nullarchive_world_pattern_recorded")
-                    && !data.getBoolean("nullarchive_world_pattern_site_examined")) {
+                    && !data.getBoolean("nullarchive_world_pattern_site_examined")
+                    && !data.getBoolean("nullarchive_world_convergence_recorded")) {
                 event.getEntity().displayClientMessage(Component.literal(
                         "PATTERN SITE // The shard keeps pointing back to the indexed ground. Return to the recorded location and inspect it before calling the five frequencies together."), false);
                 return;
