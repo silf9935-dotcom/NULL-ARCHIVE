@@ -365,7 +365,7 @@ public final class ArchiveEvents {
             player.displayClientMessage(Component.literal("PATTERN SITE // " + worldPatternSiteStatus(data)
                     + (data.getBoolean("nullarchive_world_pattern_recorded")
                     && !data.getBoolean("nullarchive_world_pattern_site_examined")
-                    ? " // Return to the indexed location and use the Null Shard on nearby ground." : "")), false);
+                    ? " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground." : "")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
