@@ -119,10 +119,25 @@ public final class ArchiveEvents {
                 + data.getInt("nullarchive_world_pattern_y") + ", "
                 + data.getInt("nullarchive_world_pattern_z");
     }
+    private static int patternSurveyCount(CompoundTag data) {
+        return Integer.bitCount(data.getInt("nullarchive_world_pattern_survey_flags") & 15);
+    }
+    private static int patternSurveySide(BlockPos playerPos, BlockPos site) {
+        long dx = (long) playerPos.getX() - site.getX();
+        long dz = (long) playerPos.getZ() - site.getZ();
+        long horizontalDistanceSquared = dx * dx + dz * dz;
+        if (horizontalDistanceSquared < 9L || horizontalDistanceSquared > 64L
+                || Math.abs(playerPos.getY() - site.getY()) > 6) return -1;
+        // A scan is assigned to the dominant cardinal side, so diagonal positions
+        // cannot create extra directions or make repeated scans count twice.
+        if (Math.abs(dx) >= Math.abs(dz)) return dx >= 0 ? 1 : 3; // east / west
+        return dz >= 0 ? 2 : 0; // south / north
+    }
     private static String worldPatternSiteStatus(CompoundTag data) {
         if (!data.getBoolean("nullarchive_world_pattern_unlocked")) return "LOCKED";
         if (!data.getBoolean("nullarchive_world_pattern_recorded")) return "AWAITING PATTERN ECHO";
-        return data.getBoolean("nullarchive_world_pattern_site_examined") ? "EXAMINED" : "UNEXAMINED";
+        if (data.getBoolean("nullarchive_world_pattern_site_examined")) return "EXAMINED";
+        return "SURVEY " + patternSurveyCount(data) + "/3 — scan from three sides";
     }
     private static String worldPatternStatus(Player player, CompoundTag data) {
         if (data.getBoolean("nullarchive_world_pattern_recorded")) return "RECORDED";
@@ -1177,6 +1192,62 @@ public final class ArchiveEvents {
                 return;
             }
         }
+        // Once the Pattern Echo is preserved, the indexed site must be surveyed
+        // from three distinct sides before its inscription can be revealed.
+        if (net.minecraft.world.level.Level.OVERWORLD.equals(event.getLevel().dimension())
+                && data.getBoolean("nullarchive_world_pattern_recorded")
+                && !data.getBoolean("nullarchive_world_pattern_site_examined")
+                && data.getString("nullarchive_world_pattern_dimension")
+                .equals(event.getLevel().dimension().location().toString())) {
+            BlockPos patternSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            BlockPos playerPos = player.blockPosition();
+            long dx = (long) playerPos.getX() - patternSite.getX();
+            long dz = (long) playerPos.getZ() - patternSite.getZ();
+            long horizontalDistanceSquared = dx * dx + dz * dz;
+            if (horizontalDistanceSquared <= 144L) {
+                int side = patternSurveySide(playerPos, patternSite);
+                if (side < 0) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE EMF // Stand 3–8 horizontal blocks from the indexed ground, within six vertical blocks, and scan from a distinct side."), false);
+                    return;
+                }
+                long surveyNow = event.getLevel().getGameTime();
+                if (surveyNow < data.getLong("nullarchive_world_emf_cooldown")) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE EMF // Receiver recalibrating. Hold position until the echo settles."), false);
+                    return;
+                }
+                data.putLong("nullarchive_world_emf_cooldown", surveyNow + 20L);
+                int surveyFlags = data.getInt("nullarchive_world_pattern_survey_flags") & 15;
+                int sideFlag = 1 << side;
+                String[] sideNames = {"north", "east", "south", "west"};
+                if ((surveyFlags & sideFlag) != 0) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE EMF // The " + sideNames[side] + " approach is already indexed. Move around the site; "
+                                    + patternSurveyCount(data) + "/3 distinct sides recorded."), false);
+                } else {
+                    surveyFlags |= sideFlag;
+                    data.putInt("nullarchive_world_pattern_survey_flags", surveyFlags);
+                    int surveyCount = patternSurveyCount(data);
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE EMF // " + sideNames[side].toUpperCase(java.util.Locale.ROOT)
+                                    + " approach recorded // " + surveyCount + "/3. "
+                                    + (surveyCount >= 3
+                                    ? "Return within four blocks and use the Null Shard on ground near the center."
+                                    : "Move to another side and scan again.")), false);
+                    if (event.getLevel() instanceof ServerLevel serverLevel) {
+                        serverLevel.sendParticles(ParticleTypes.PORTAL, patternSite.getX() + 0.5,
+                                patternSite.getY() + 0.9, patternSite.getZ() + 0.5,
+                                6, 0.18, 0.25, 0.18, 0.015);
+                    }
+                }
+                event.getLevel().playSound(null, patternSite, ModSounds.ARCHIVE_PULSE.get(),
+                        SoundSource.PLAYERS, 0.5F, 0.62F + patternSurveyCount(data) * 0.08F);
+                return;
+            }
+        }
+
         if (!data.contains("nullarchive_facility_x")
                 || !data.getString("nullarchive_facility_dimension").equals(event.getLevel().dimension().location().toString())) {
             boolean residueWaiting = data.getBoolean("nullarchive_world_signal_active")
@@ -1522,6 +1593,20 @@ public final class ArchiveEvents {
                     data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
             if (pos.distSqr(patternSite) <= 9.0) {
                 event.setCanceled(true);
+                int surveyedSides = patternSurveyCount(data);
+                if (surveyedSides < 3) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE // The ground is still unresolved. Survey three distinct sides with the EMF Reader first: "
+                                    + surveyedSides + "/3 recorded."), false);
+                    event.getLevel().playSound(null, pos, ModSounds.TAPE_CLICK.get(),
+                            SoundSource.BLOCKS, 0.4F, 0.45F);
+                    return;
+                }
+                if (player.blockPosition().distSqr(patternSite) > 16.0) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE // The three readings agree. Move within four blocks of the indexed center to reveal the inscription."), false);
+                    return;
+                }
                 data.putBoolean("nullarchive_world_pattern_site_examined", true);
                 player.displayClientMessage(Component.literal(
                         "PATTERN SITE // Three timestamps overlap beneath this ground. Each recording was made from a different direction. The fourth imprint is newer: your recorder switching on before you arrived. SITE RECORD 01/01."), false);
@@ -1687,7 +1772,7 @@ public final class ArchiveEvents {
                     && !data.getBoolean("nullarchive_world_pattern_site_examined")
                     && !data.getBoolean("nullarchive_world_convergence_recorded")) {
                 event.getEntity().displayClientMessage(Component.literal(
-                        "PATTERN SITE // The shard keeps pointing back to the indexed ground. Return to the recorded location and inspect it before calling the five frequencies together."), false);
+                        "PATTERN SITE // The shard keeps pointing back to the indexed ground. Survey three distinct sides with the EMF Reader, then return within four blocks and inspect the ground before calling the five frequencies together."), false);
                 return;
             }
             if (worldTraceTypeCount(data) >= 5) {
