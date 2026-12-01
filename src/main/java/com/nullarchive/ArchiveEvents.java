@@ -137,7 +137,8 @@ public final class ArchiveEvents {
         if (!data.getBoolean("nullarchive_world_pattern_unlocked")) return "LOCKED";
         if (!data.getBoolean("nullarchive_world_pattern_recorded")) return "AWAITING PATTERN ECHO";
         if (data.getBoolean("nullarchive_world_pattern_site_examined")) return "EXAMINED";
-        return "SURVEY " + patternSurveyCount(data) + "/3 — scan from three sides";
+        int surveyedSides = patternSurveyCount(data);
+        return surveyedSides >= 3 ? "READY TO INSPECT" : "SURVEY " + surveyedSides + "/3 — scan from three sides";
     }
     private static String worldPatternStatus(Player player, CompoundTag data) {
         if (data.getBoolean("nullarchive_world_pattern_recorded")) return "RECORDED";
@@ -365,7 +366,9 @@ public final class ArchiveEvents {
             player.displayClientMessage(Component.literal("PATTERN SITE // " + worldPatternSiteStatus(data)
                     + (data.getBoolean("nullarchive_world_pattern_recorded")
                     && !data.getBoolean("nullarchive_world_pattern_site_examined")
-                    ? " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground." : "")), false);
+                    ? (patternSurveyCount(data) >= 3
+                    ? " // Survey complete. Return within four blocks and use the Null Shard on nearby ground."
+                    : " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground.") : "")), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
@@ -1776,8 +1779,11 @@ public final class ArchiveEvents {
                     && data.getBoolean("nullarchive_world_pattern_recorded")
                     && !data.getBoolean("nullarchive_world_pattern_site_examined")
                     && !data.getBoolean("nullarchive_world_convergence_recorded")) {
-                event.getEntity().displayClientMessage(Component.literal(
-                        "PATTERN SITE // The shard keeps pointing back to the indexed ground. Survey three distinct sides with the EMF Reader, then return within four blocks and inspect the ground before calling the five frequencies together."), false);
+                int surveyedSides = patternSurveyCount(data);
+                event.getEntity().displayClientMessage(Component.literal(surveyedSides >= 3
+                        ? "PATTERN SITE // Three sides are indexed. Return within four blocks and use the shard on nearby ground to reveal the inscription."
+                        : "PATTERN SITE // The shard keeps pointing back to the indexed ground. Survey three distinct sides with the EMF Reader first: "
+                                + surveyedSides + "/3 recorded."), false);
                 return;
             }
             if (worldTraceTypeCount(data) >= 5) {
