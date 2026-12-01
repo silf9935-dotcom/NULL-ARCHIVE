@@ -120,7 +120,7 @@ public final class ArchiveEvents {
                 + data.getInt("nullarchive_world_pattern_z");
     }
     private static int patternSurveyCount(CompoundTag data) {
-        return Integer.bitCount(data.getInt("nullarchive_world_pattern_survey_flags") & 15);
+        return Math.min(3, Integer.bitCount(data.getInt("nullarchive_world_pattern_survey_flags") & 15));
     }
     private static int patternSurveySide(BlockPos playerPos, BlockPos site) {
         long dx = (long) playerPos.getX() - site.getX();
@@ -1210,6 +1210,11 @@ public final class ArchiveEvents {
                 if (side < 0) {
                     player.displayClientMessage(Component.literal(
                             "PATTERN SITE EMF // Stand 3–8 horizontal blocks from the indexed ground, within six vertical blocks, and scan from a distinct side."), false);
+                    return;
+                }
+                if (patternSurveyCount(data) >= 3) {
+                    player.displayClientMessage(Component.literal(
+                            "PATTERN SITE EMF // Three distinct approaches already agree. Return within four blocks and use the Null Shard on ground near the center."), false);
                     return;
                 }
                 long surveyNow = event.getLevel().getGameTime();
