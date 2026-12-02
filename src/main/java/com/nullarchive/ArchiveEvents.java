@@ -69,6 +69,7 @@ public final class ArchiveEvents {
     private static final String SHARD_RESONANCE_KEY = "nullarchive_shard_resonance_flags";
     private static final String OBSERVER_CAPTURE_KEY = "nullarchive_observer_capture_flags";
     private static final String WORLD_TRACE_FLAGS_KEY = "nullarchive_world_trace_flags";
+    private static final String PATTERN_SITE_ECHO_FLAGS_KEY = "nullarchive_pattern_site_echo_flags";
     private static int worldTraceTypeCount(CompoundTag data) {
         return Integer.bitCount(data.getInt(WORLD_TRACE_FLAGS_KEY) & 31);
     }
@@ -121,6 +122,29 @@ public final class ArchiveEvents {
     }
     private static int patternSurveyCount(CompoundTag data) {
         return Math.min(3, Integer.bitCount(data.getInt("nullarchive_world_pattern_survey_flags") & 15));
+    }
+    private static int patternSiteEchoCount(CompoundTag data) {
+        return Integer.bitCount(data.getInt(PATTERN_SITE_ECHO_FLAGS_KEY) & 7);
+    }
+    private static int nextPatternSiteEcho(CompoundTag data) {
+        int flags = data.getInt(PATTERN_SITE_ECHO_FLAGS_KEY) & 7;
+        for (int index = 0; index < 3; index++) {
+            if ((flags & (1 << index)) == 0) return index;
+        }
+        return -1;
+    }
+    private static String patternSiteEchoStatus(Player player, CompoundTag data) {
+        if (!data.getBoolean("nullarchive_world_pattern_unlocked")) return "LOCKED";
+        if (!data.getBoolean("nullarchive_world_pattern_site_examined")) return "WAITING — examine the Pattern Site";
+        if (!data.getBoolean("nullarchive_world_convergence_recorded")) return "WAITING — record Field Convergence";
+        boolean active = data.getBoolean("nullarchive_world_signal_active")
+                && data.getString("nullarchive_world_signal_dimension").equals(player.level().dimension().location().toString())
+                && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires");
+        int signalType = data.getInt("nullarchive_world_signal_type");
+        if (active && signalType >= 7 && signalType <= 9)
+            return "ACTIVE — local echo " + (signalType - 6) + "/3; localize and record it";
+        int next = nextPatternSiteEcho(data);
+        return next < 0 ? "COMPLETE" : "READY — use the Null Shard for local echo " + (next + 1) + "/3";
     }
     private static int patternSurveySide(BlockPos playerPos, BlockPos site) {
         long dx = (long) playerPos.getX() - site.getX();
@@ -369,6 +393,8 @@ public final class ArchiveEvents {
                     ? (patternSurveyCount(data) >= 3
                     ? " // Survey complete. Return within four blocks and use the Null Shard on nearby ground."
                     : " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground.") : "")), false);
+            player.displayClientMessage(Component.literal("PATTERN SITE ECHO // " + patternSiteEchoStatus(player, data)
+                    + " // Local records: " + patternSiteEchoCount(data) + "/3"), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
@@ -411,6 +437,7 @@ public final class ArchiveEvents {
                             + " // World Pattern " + worldPatternStatus(player, data)
                             + " @ " + worldPatternCoordinates(data)
                             + " // Pattern Site " + worldPatternSiteStatus(data)
+                            + " // Site Echoes " + patternSiteEchoCount(data) + "/3 (" + patternSiteEchoStatus(player, data) + ")
                             + " // Room 0 Playback " + (data.getBoolean("nullarchive_room_zero_playback") ? "COMPLETE"
                             : data.getBoolean("nullarchive_room_zero_clue") ? (data.getInt(PHASE_KEY) >= 6 ? "READY" : "LOCKED")
                             : data.getBoolean("nullarchive_room_zero") ? "RECORD 000 REQUIRED" : "NOT OPEN")), false);
@@ -976,13 +1003,66 @@ public final class ArchiveEvents {
                         "WORLD TRACE // Signal localized. Move within eight blocks before recording."), false);
                 return;
             }
+            int traceType = Math.max(0, Math.min(9, data.getInt("nullarchive_world_signal_type")));
+            if (traceType >= 7) {
+                data.putBoolean("nullarchive_world_signal_active", false);
+                data.putBoolean("nullarchive_world_signal_scanned", false);
+                int echoIndex = traceType - 7;
+                if (!net.minecraft.world.level.Level.OVERWORLD.equals(event.getLevel().dimension())
+                        || !data.getBoolean("nullarchive_world_pattern_site_examined")
+                        || !data.getBoolean("nullarchive_world_convergence_recorded")
+                        || !data.getString("nullarchive_world_pattern_dimension")
+                        .equals(event.getLevel().dimension().location().toString())) {
+                    event.getEntity().displayClientMessage(Component.literal(
+                            "PATTERN SITE ECHO // The local imprint has no valid indexed source. No record was added."), false);
+                    return;
+                }
+                BlockPos patternSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                        data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+                BlockPos[] expectedEchoes = {
+                        patternSite.offset(-6, 0, 0), patternSite.offset(0, 0, 6), patternSite.offset(6, 0, 0)
+                };
+                if (echoIndex >= expectedEchoes.length || !signalPos.equals(expectedEchoes[echoIndex])) {
+                    event.getEntity().displayClientMessage(Component.literal(
+                            "PATTERN SITE ECHO // The imprint does not match the indexed sequence. No record was added."), false);
+                    return;
+                }
+                int echoFlags = data.getInt(PATTERN_SITE_ECHO_FLAGS_KEY) & 7;
+                int echoBit = 1 << echoIndex;
+                if ((echoFlags & echoBit) != 0) {
+                    event.getEntity().displayClientMessage(Component.literal(
+                            "PATTERN SITE ECHO // This local imprint is already preserved. Records: "
+                                    + patternSiteEchoCount(data) + "/3."), false);
+                    return;
+                }
+                data.putInt(PATTERN_SITE_ECHO_FLAGS_KEY, echoFlags | echoBit);
+                String[] echoRecords = {
+                        "ECHO I // The footsteps stop at the edge of the indexed ground. No second set approaches.",
+                        "ECHO II // A voice answers from beneath the place where no recording was made.",
+                        "ECHO III // The fourth imprint moves when you move. The site has no fixed witness."
+                };
+                event.getEntity().displayClientMessage(Component.literal(
+                        "PATTERN SITE ECHO // " + echoRecords[echoIndex] + " Local records: "
+                                + patternSiteEchoCount(data) + "/3"
+                                + (patternSiteEchoCount(data) >= 3 ? " The site is silent." : " Use the Null Shard again to seek the next imprint.")), false);
+                event.getLevel().playSound(null, signalPos, ModSounds.TAPE_CLICK.get(),
+                        SoundSource.PLAYERS, 0.75F, 0.48F + echoIndex * 0.12F);
+                event.getLevel().playSound(null, signalPos, ModSounds.ARCHIVE_PULSE.get(),
+                        SoundSource.PLAYERS, 0.55F, 0.62F + echoIndex * 0.08F);
+                if (event.getLevel() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.PORTAL, signalPos.getX() + 0.5,
+                            signalPos.getY() + 0.8, signalPos.getZ() + 0.5, 12, 0.22, 0.4, 0.22, 0.06);
+                    serverLevel.sendParticles(ParticleTypes.ASH, signalPos.getX() + 0.5,
+                            signalPos.getY() + 1.0, signalPos.getZ() + 0.5, 8, 0.18, 0.25, 0.18, 0.004);
+                }
+                return;
+            }
             data.putBoolean("nullarchive_world_signal_active", false);
             data.putBoolean("nullarchive_world_signal_scanned", false);
             int traceCount = data.getInt("nullarchive_world_trace_count") + 1;
             data.putInt("nullarchive_world_trace_count", traceCount);
             String[] traceNames = {"FOOTSTEP RESIDUE", "IMPOSSIBLE TONE", "VISUAL TRACE",
                     "ARCHIVE PING", "STATIC FALL", "FIELD CONVERGENCE", "PATTERN ECHO"};
-            int traceType = Math.max(0, Math.min(6, data.getInt("nullarchive_world_signal_type")));
             int uniqueBefore = worldTraceTypeCount(data);
             if (traceType < 5) {
                 rememberWorldTracePosition(data, traceType, signalPos);
@@ -1149,14 +1229,15 @@ public final class ArchiveEvents {
                 BlockPos worldSignal = new BlockPos(data.getInt("nullarchive_world_signal_x"),
                         data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"));
                 double worldDistance = player.blockPosition().distSqr(worldSignal);
-                int worldType = Math.max(0, Math.min(6, data.getInt("nullarchive_world_signal_type")));
-                if (worldType == 6 && worldDistance > 64.0) {
+                int worldType = Math.max(0, Math.min(9, data.getInt("nullarchive_world_signal_type")));
+                if (worldType >= 6 && worldDistance > 64.0) {
                     if (worldNow < data.getLong("nullarchive_world_emf_cooldown")) {
                         player.displayClientMessage(Component.literal("WORLD PATTERN EMF // Receiver recalibrating. Hold position until the bearing settles."), false);
                         return;
                     }
                     data.putLong("nullarchive_world_emf_cooldown", worldNow + 20);
-                    player.displayClientMessage(Component.literal("WORLD PATTERN EMF // Bearing " 
+                    String bearingLabel = worldType >= 7 ? "PATTERN SITE EMF" : "WORLD PATTERN EMF";
+                    player.displayClientMessage(Component.literal(bearingLabel + " // Bearing "
                             + worldBearing(player.blockPosition(), worldSignal) + " // Approximate range "
                             + worldDistanceBand(worldDistance) + ". The echo is not localized yet; move closer and scan again."), false);
                     event.getLevel().playSound(null, player.blockPosition(), ModSounds.ARCHIVE_PULSE.get(),
@@ -1172,7 +1253,9 @@ public final class ArchiveEvents {
                     data.putBoolean("nullarchive_world_signal_scanned", true);
                     String[] worldLabels = {"Footstep residue", "Impossible tone", "Visual trace",
                             "Archive ping", "Static fall", "CONVERGENCE // Five frequencies overlap",
-                            "PATTERN ECHO // Three recorded positions overlap"};
+                            "PATTERN ECHO // Three recorded positions overlap",
+                            "PATTERN SITE // Local echo I", "PATTERN SITE // Local echo II",
+                            "PATTERN SITE // Local echo III"};
                     int worldStrength = worldDistance <= 4 ? 5 : worldDistance <= 9 ? 4
                             : worldDistance <= 16 ? 3 : worldDistance <= 36 ? 2 : 1;
                     String worldDirection = worldSignal.getX() > player.blockPosition().getX() ? "ahead"
@@ -1181,7 +1264,8 @@ public final class ArchiveEvents {
                             : worldSignal.getY() < player.blockPosition().getY() ? "below"
                             : worldSignal.getZ() > player.blockPosition().getZ() ? "to your right"
                             : worldSignal.getZ() < player.blockPosition().getZ() ? "to your left" : "underfoot";
-                    player.displayClientMessage(Component.literal("WORLD EMF // " + worldStrength + "/5 // "
+                    String localizedLabel = worldType >= 7 ? "PATTERN SITE EMF" : "WORLD EMF";
+                    player.displayClientMessage(Component.literal(localizedLabel + " // " + worldStrength + "/5 // "
                             + worldLabels[worldType] + " // " + worldDirection
                             + ". Residue is temporary; use the Field Recorder within eight blocks."), false);
                     event.getLevel().playSound(null, worldSignal, ModSounds.ARCHIVE_PULSE.get(),
@@ -1736,11 +1820,15 @@ public final class ArchiveEvents {
                     && now < data.getLong("nullarchive_world_signal_expires");
             if (activeSignal) {
                 String activeDimension = data.getString("nullarchive_world_signal_dimension");
+                int activeType = data.getInt("nullarchive_world_signal_type");
                 String activeMessage = !activeDimension.equals(event.getLevel().dimension().location().toString())
                         ? "NULL SHARD // A residue is still active in another dimension."
-                        : data.getInt("nullarchive_world_signal_type") == 6
+                        : activeType >= 7 && activeType <= 9
+                        ? "PATTERN SITE ECHO // Local imprint " + (activeType - 6)
+                                + "/3 is already active. Follow the EMF bearing, localize it within eight blocks, then record it."
+                        : activeType == 6
                         ? "WORLD PATTERN // The clustered echo is already active. Follow the EMF bearing, localize it within eight blocks, then record it."
-                        : data.getInt("nullarchive_world_signal_type") == 5
+                        : activeType == 5
                         ? "FIELD CONVERGENCE // The joined signal is already active. Localize it with the EMF Reader, then record it."
                         : "NULL SHARD // Another field residue is still active. Preserve it or wait for it to fade before testing the shard again.";
                 event.getEntity().displayClientMessage(Component.literal(activeMessage), false);
@@ -1777,13 +1865,49 @@ public final class ArchiveEvents {
             }
             if (data.getBoolean("nullarchive_world_pattern_unlocked")
                     && data.getBoolean("nullarchive_world_pattern_recorded")
-                    && !data.getBoolean("nullarchive_world_pattern_site_examined")
-                    && !data.getBoolean("nullarchive_world_convergence_recorded")) {
+                    && !data.getBoolean("nullarchive_world_pattern_site_examined")) {
                 int surveyedSides = patternSurveyCount(data);
                 event.getEntity().displayClientMessage(Component.literal(surveyedSides >= 3
                         ? "PATTERN SITE // Three sides are indexed. Return within four blocks and use the shard on nearby ground to reveal the inscription."
                         : "PATTERN SITE // The shard keeps pointing back to the indexed ground. Survey three distinct sides with the EMF Reader first: "
                                 + surveyedSides + "/3 recorded."), false);
+                return;
+            }
+            if (data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && data.getBoolean("nullarchive_world_pattern_site_examined")
+                    && data.getBoolean("nullarchive_world_convergence_recorded")) {
+                int echoIndex = nextPatternSiteEcho(data);
+                if (echoIndex < 0) {
+                    event.getEntity().displayClientMessage(Component.literal(
+                            "PATTERN SITE ECHO // All three local imprints have been preserved. The indexed site is silent."), false);
+                    return;
+                }
+                BlockPos patternSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                        data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+                BlockPos[] echoPositions = {
+                        patternSite.offset(-6, 0, 0), patternSite.offset(0, 0, 6), patternSite.offset(6, 0, 0)
+                };
+                BlockPos echoPos = echoPositions[echoIndex];
+                data.putBoolean("nullarchive_world_signal_active", true);
+                data.putBoolean("nullarchive_world_signal_scanned", false);
+                data.putInt("nullarchive_world_signal_x", echoPos.getX());
+                data.putInt("nullarchive_world_signal_y", echoPos.getY());
+                data.putInt("nullarchive_world_signal_z", echoPos.getZ());
+                data.putString("nullarchive_world_signal_dimension", event.getLevel().dimension().location().toString());
+                data.putLong("nullarchive_world_signal_expires", now + 1200L);
+                data.putInt("nullarchive_world_signal_type", 7 + echoIndex);
+                event.getEntity().displayClientMessage(Component.literal(
+                        "PATTERN SITE ECHO // Local imprint " + (echoIndex + 1) + "/3 has surfaced around the indexed ground. "
+                                + "It will persist for 60 seconds. Follow the EMF bearing, localize it within eight blocks, "
+                                + "then preserve it with the Field Recorder."), false);
+                event.getLevel().playSound(null, echoPos, ModSounds.SIGNAL_DISTORTION.get(),
+                        SoundSource.PLAYERS, 0.7F, 0.38F + echoIndex * 0.12F);
+                if (event.getLevel() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.PORTAL, echoPos.getX() + 0.5,
+                            echoPos.getY() + 0.8, echoPos.getZ() + 0.5, 18, 0.28, 0.45, 0.28, 0.08);
+                    serverLevel.sendParticles(ParticleTypes.ASH, echoPos.getX() + 0.5,
+                            echoPos.getY() + 1.0, echoPos.getZ() + 0.5, 10, 0.3, 0.3, 0.3, 0.004);
+                }
                 return;
             }
             if (worldTraceTypeCount(data) >= 5) {
