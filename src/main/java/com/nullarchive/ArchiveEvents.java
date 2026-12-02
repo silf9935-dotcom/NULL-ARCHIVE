@@ -437,7 +437,7 @@ public final class ArchiveEvents {
                             + " // World Pattern " + worldPatternStatus(player, data)
                             + " @ " + worldPatternCoordinates(data)
                             + " // Pattern Site " + worldPatternSiteStatus(data)
-                            + " // Site Echoes " + patternSiteEchoCount(data) + "/3 (" + patternSiteEchoStatus(player, data) + ")
+                            + " // Site Echoes " + patternSiteEchoCount(data) + "/3 (" + patternSiteEchoStatus(player, data) + ")"
                             + " // Room 0 Playback " + (data.getBoolean("nullarchive_room_zero_playback") ? "COMPLETE"
                             : data.getBoolean("nullarchive_room_zero_clue") ? (data.getInt(PHASE_KEY) >= 6 ? "READY" : "LOCKED")
                             : data.getBoolean("nullarchive_room_zero") ? "RECORD 000 REQUIRED" : "NOT OPEN")), false);
