@@ -38,6 +38,31 @@ public final class WorldAnomalyEvents {
             data.putBoolean("nullarchive_world_signal_active", false);
             data.putBoolean("nullarchive_world_signal_scanned", false);
         }
+        // The completed local-echo sequence leaves one final, harmless afterimage.
+        // Trigger it only when the player deliberately returns to the indexed site.
+        if (data.getBoolean("nullarchive_world_pattern_site_examined")
+                && data.getBoolean("nullarchive_world_convergence_recorded")
+                && (data.getInt("nullarchive_pattern_site_echo_flags") & 7) == 7
+                && !data.getBoolean("nullarchive_pattern_site_afterimage_seen")
+                && level.dimension().location().toString().equals(
+                        data.getString("nullarchive_world_pattern_dimension"))) {
+            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            if (player.blockPosition().distSqr(site) <= 64.0) {
+                // Set the flag before emitting effects so a relog or another tick cannot replay it.
+                data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+                level.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5, site.getY() + 1.0,
+                        site.getZ() + 0.5, 14, 0.35, 0.45, 0.35, 0.015);
+                level.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5, site.getY() + 0.8,
+                        site.getZ() + 0.5, 20, 0.45, 0.35, 0.45, 0.08);
+                level.playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.AMBIENT, 0.45F, 0.28F);
+                player.displayClientMessage(Component.literal(
+                        "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. "
+                                + "It does not answer the recorder."), false);
+            }
+        }
+
         long played = data.getLong(PLAY_TIME) + 1L;
         data.putLong(PLAY_TIME, played);
 
