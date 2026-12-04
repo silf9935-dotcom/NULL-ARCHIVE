@@ -749,6 +749,33 @@ public final class ArchiveEvents {
         BlockPos origin = new BlockPos(data.getInt("nullarchive_facility_x"),
                 data.getInt("nullarchive_facility_y"), data.getInt("nullarchive_facility_z"));
         BlockPos pos = player.blockPosition();
+
+        // One-time fourth-tone afterimage: a quiet epilogue after all three local echoes.
+        // Set the flag before emitting effects so relogs/tick retries cannot replay it.
+        if (net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
+                && data.getBoolean("nullarchive_world_pattern_site_examined")
+                && data.getBoolean("nullarchive_world_convergence_recorded")
+                && patternSiteEchoCount(data) >= 3
+                && !data.getBoolean("nullarchive_pattern_site_afterimage_seen")
+                && data.getString("nullarchive_world_pattern_dimension")
+                .equals(player.level().dimension().location().toString())) {
+            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            if (pos.distSqr(site) <= 64.0) {
+                data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+                player.displayClientMessage(Component.literal(
+                        "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
+                player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.AMBIENT, 0.7F, 0.32F);
+                if (player.level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5,
+                            site.getY() + 0.35, site.getZ() + 0.5, 8, 0.18, 0.12, 0.18, 0.002);
+                    serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
+                            site.getY() + 0.8, site.getZ() + 0.5, 14, 0.25, 0.35, 0.25, 0.035);
+                }
+            }
+        }
+
         String key = null, message = null;
         float pitch = 0.7F;
         if (ambientReady && phase >= 2 && !data.getBoolean("nullarchive_ambient_obs") && pos.distSqr(origin.offset(15, 1, 4)) <= 16) {
@@ -1798,189 +1825,3 @@ public final class ArchiveEvents {
         data.putInt(ANOMALY_KEY, anomaly);
         String message = switch (anomaly) {
             case 1 -> "ANOMALY 01 // The surface is warm. It has no source of heat.";
-            case 2 -> "ANOMALY 02 // Your shadow is facing the wrong direction.";
-            default -> "ANOMALY 03 // Something is using your name from inside the wall.";
-        };
-        event.getEntity().displayClientMessage(Component.literal(message), false);
-        event.getLevel().playSound(null, event.getPos(), ModSounds.SIGNAL_DISTORTION.get(),
-                SoundSource.BLOCKS, 0.8F, 0.75F + anomaly * 0.1F);
-    }
-    @SubscribeEvent
-    public static void onNullShardUse(PlayerInteractEvent.RightClickItem event) {
-        if (event.getLevel().isClientSide() || !event.getItemStack().is(ModItems.NULL_SHARD.get())) return;
-        CompoundTag data = event.getEntity().getPersistentData();
-        long now = event.getLevel().getGameTime();
-        if (now < data.getLong("nullarchive_shard_cooldown")) {
-            event.getEntity().displayClientMessage(Component.literal("NULL SHARD // The resonance is fading. Wait before testing it again."), false);
-            return;
-        }
-        data.putLong("nullarchive_shard_cooldown", now + 20);
-        if (event.getLevel().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
-            boolean activeSignal = data.getBoolean("nullarchive_world_signal_active")
-                    && now < data.getLong("nullarchive_world_signal_expires");
-            if (activeSignal) {
-                String activeDimension = data.getString("nullarchive_world_signal_dimension");
-                int activeType = data.getInt("nullarchive_world_signal_type");
-                String activeMessage = !activeDimension.equals(event.getLevel().dimension().location().toString())
-                        ? "NULL SHARD // A residue is still active in another dimension."
-                        : activeType >= 7 && activeType <= 9
-                        ? "PATTERN SITE ECHO // Local imprint " + (activeType - 6)
-                                + "/3 is already active. Follow the EMF bearing, localize it within eight blocks, then record it."
-                        : activeType == 6
-                        ? "WORLD PATTERN // The clustered echo is already active. Follow the EMF bearing, localize it within eight blocks, then record it."
-                        : activeType == 5
-                        ? "FIELD CONVERGENCE // The joined signal is already active. Localize it with the EMF Reader, then record it."
-                        : "NULL SHARD // Another field residue is still active. Preserve it or wait for it to fade before testing the shard again.";
-                event.getEntity().displayClientMessage(Component.literal(activeMessage), false);
-                return;
-            }
-            if (data.getBoolean("nullarchive_world_signal_active")) {
-                data.putBoolean("nullarchive_world_signal_active", false);
-                data.putBoolean("nullarchive_world_signal_scanned", false);
-            }
-            if (data.getBoolean("nullarchive_world_pattern_unlocked")
-                    && !data.getBoolean("nullarchive_world_pattern_recorded")) {
-                BlockPos patternPos = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                        data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-                data.putBoolean("nullarchive_world_signal_active", true);
-                data.putBoolean("nullarchive_world_signal_scanned", false);
-                data.putInt("nullarchive_world_signal_x", patternPos.getX());
-                data.putInt("nullarchive_world_signal_y", patternPos.getY());
-                data.putInt("nullarchive_world_signal_z", patternPos.getZ());
-                data.putString("nullarchive_world_signal_dimension",
-                        data.getString("nullarchive_world_pattern_dimension"));
-                data.putLong("nullarchive_world_signal_expires", now + 3600L);
-                data.putInt("nullarchive_world_signal_type", 6);
-                event.getEntity().displayClientMessage(Component.literal(
-                        "WORLD PATTERN // Three distinct residues have converged on a remembered location. The echo is active for three minutes. Follow the EMF bearing, localize it within eight blocks, then record it."), false);
-                event.getLevel().playSound(null, patternPos, ModSounds.SIGNAL_DISTORTION.get(),
-                        SoundSource.PLAYERS, 0.8F, 0.32F);
-                if (event.getLevel() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, patternPos.getX() + 0.5,
-                            patternPos.getY() + 0.8, patternPos.getZ() + 0.5, 24, 0.35, 0.5, 0.35, 0.1);
-                    serverLevel.sendParticles(ParticleTypes.ASH, patternPos.getX() + 0.5,
-                            patternPos.getY() + 1.0, patternPos.getZ() + 0.5, 12, 0.45, 0.35, 0.45, 0.005);
-                }
-                return;
-            }
-            if (data.getBoolean("nullarchive_world_pattern_unlocked")
-                    && data.getBoolean("nullarchive_world_pattern_recorded")
-                    && !data.getBoolean("nullarchive_world_pattern_site_examined")) {
-                int surveyedSides = patternSurveyCount(data);
-                event.getEntity().displayClientMessage(Component.literal(surveyedSides >= 3
-                        ? "PATTERN SITE // Three sides are indexed. Return within four blocks and use the shard on nearby ground to reveal the inscription."
-                        : "PATTERN SITE // The shard keeps pointing back to the indexed ground. Survey three distinct sides with the EMF Reader first: "
-                                + surveyedSides + "/3 recorded."), false);
-                return;
-            }
-            if (data.getBoolean("nullarchive_world_pattern_unlocked")
-                    && data.getBoolean("nullarchive_world_pattern_site_examined")
-                    && data.getBoolean("nullarchive_world_convergence_recorded")) {
-                int echoIndex = nextPatternSiteEcho(data);
-                if (echoIndex < 0) {
-                    event.getEntity().displayClientMessage(Component.literal(
-                            "PATTERN SITE ECHO // All three local imprints have been preserved. The indexed site is silent."), false);
-                    return;
-                }
-                BlockPos patternSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                        data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-                BlockPos[] echoPositions = {
-                        patternSite.offset(-6, 0, 0), patternSite.offset(0, 0, 6), patternSite.offset(6, 0, 0)
-                };
-                BlockPos echoPos = echoPositions[echoIndex];
-                data.putBoolean("nullarchive_world_signal_active", true);
-                data.putBoolean("nullarchive_world_signal_scanned", false);
-                data.putInt("nullarchive_world_signal_x", echoPos.getX());
-                data.putInt("nullarchive_world_signal_y", echoPos.getY());
-                data.putInt("nullarchive_world_signal_z", echoPos.getZ());
-                data.putString("nullarchive_world_signal_dimension", event.getLevel().dimension().location().toString());
-                data.putLong("nullarchive_world_signal_expires", now + 1200L);
-                data.putInt("nullarchive_world_signal_type", 7 + echoIndex);
-                event.getEntity().displayClientMessage(Component.literal(
-                        "PATTERN SITE ECHO // Local imprint " + (echoIndex + 1) + "/3 has surfaced around the indexed ground. "
-                                + "It will persist for 60 seconds. Follow the EMF bearing, localize it within eight blocks, "
-                                + "then preserve it with the Field Recorder."), false);
-                event.getLevel().playSound(null, echoPos, ModSounds.SIGNAL_DISTORTION.get(),
-                        SoundSource.PLAYERS, 0.7F, 0.38F + echoIndex * 0.12F);
-                if (event.getLevel() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, echoPos.getX() + 0.5,
-                            echoPos.getY() + 0.8, echoPos.getZ() + 0.5, 18, 0.28, 0.45, 0.28, 0.08);
-                    serverLevel.sendParticles(ParticleTypes.ASH, echoPos.getX() + 0.5,
-                            echoPos.getY() + 1.0, echoPos.getZ() + 0.5, 10, 0.3, 0.3, 0.3, 0.004);
-                }
-                return;
-            }
-            if (worldTraceTypeCount(data) >= 5) {
-                if (data.getBoolean("nullarchive_world_convergence_recorded")) {
-                    event.getEntity().displayClientMessage(Component.literal("FIELD CONVERGENCE // The five frequencies have already been joined. The shard has nothing left to reveal."), false);
-                    return;
-                }
-                float yaw = event.getEntity().getYRot() * ((float) Math.PI / 180F);
-                BlockPos convergencePos = BlockPos.containing(
-                        event.getEntity().getX() + Math.sin(yaw) * 5.0,
-                        event.getEntity().getY(),
-                        event.getEntity().getZ() - Math.cos(yaw) * 5.0);
-                data.putBoolean("nullarchive_world_signal_active", true);
-                data.putBoolean("nullarchive_world_signal_scanned", false);
-                data.putInt("nullarchive_world_signal_x", convergencePos.getX());
-                data.putInt("nullarchive_world_signal_y", convergencePos.getY());
-                data.putInt("nullarchive_world_signal_z", convergencePos.getZ());
-                data.putString("nullarchive_world_signal_dimension", event.getLevel().dimension().location().toString());
-                data.putLong("nullarchive_world_signal_expires", now + 600L);
-                data.putInt("nullarchive_world_signal_type", 5);
-                event.getEntity().displayClientMessage(Component.literal(
-                        "FIELD CONVERGENCE // Five distinct frequencies answer at once. A joined residue has formed behind you. Find it with the EMF Reader and preserve it with the Field Recorder within 30 seconds."), false);
-                event.getLevel().playSound(null, convergencePos, ModSounds.SIGNAL_DISTORTION.get(),
-                        SoundSource.PLAYERS, 0.85F, 0.22F);
-                if (event.getLevel() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, convergencePos.getX() + 0.5,
-                            convergencePos.getY() + 0.8, convergencePos.getZ() + 0.5, 28, 0.35, 0.5, 0.35, 0.12);
-                    serverLevel.sendParticles(ParticleTypes.ASH, convergencePos.getX() + 0.5,
-                            convergencePos.getY() + 1.0, convergencePos.getZ() + 0.5, 16, 0.5, 0.35, 0.5, 0.005);
-                }
-                return;
-            }
-        }
-        int phase = data.getInt(PHASE_KEY);
-        int evidence = evidenceCount(data);
-        String response = phase < 4
-                ? "NULL SHARD // Cold. It refuses to resonate before the incident."
-                : evidence < 3
-                ? "NULL SHARD // It vibrates toward missing evidence."
-                : phase < 6
-                ? "NULL SHARD // A pulse travels down the corridor. It stops at a door that is already open."
-                : "NULL SHARD // The shard is silent. Something nearby is listening.";
-        event.getEntity().displayClientMessage(Component.literal(response), false);
-        event.getLevel().playSound(null, event.getEntity().blockPosition(),
-                ModSounds.SIGNAL_DISTORTION.get(), SoundSource.PLAYERS, 0.6F, phase < 4 ? 1.4F : 0.5F);
-    }
-    @SubscribeEvent
-    public static void onKeyAndCartridgeUse(PlayerInteractEvent.RightClickItem event) {
-        if (event.getLevel().isClientSide()) return;
-        var stack = event.getItemStack();
-        String response;
-        CompoundTag data = event.getEntity().getPersistentData();
-        if (stack.is(ModItems.ARCHIVE_KEY.get())) {
-            response = data.getBoolean("nullarchive_door_unlocked")
-                    ? "ARCHIVE KEY // The teeth are warm. The lock has already accepted you."
-                    : data.getInt(PHASE_KEY) < 3
-                    ? "ARCHIVE KEY // The teeth are worn smooth. It fits a lock you have not found."
-                    : "ARCHIVE KEY // A lock clicks somewhere below the archive.";
-        } else if (stack.is(ModItems.RIFT_KEY.get())) {
-            response = data.getBoolean("nullarchive_ending_complete")
-                    ? "RIFT KEY // The metal is inert. The seal is permanent."
-                    : data.getInt(PHASE_KEY) < 5
-                    ? "RIFT KEY // It is vibrating. The breach is not ready."
-                    : "RIFT KEY // The metal bends toward the rift. Do not turn it.";
-        } else if (stack.is(ModItems.TERMINAL_CARTRIDGE.get())) {
-            response = evidenceCount(data) < 2
-                    ? "CARTRIDGE // DATA CORRUPTED. More evidence required."
-                    : (data.getInt(EVIDENCE_FLAGS_KEY) & TERMINAL_FLAG) != 0
-                    ? "CARTRIDGE // Query recorded. The file timestamp is tomorrow."
-                    : "CARTRIDGE // Recovered directory: /SUBJECT/NULL/EXIT_LOG.txt";
-        } else return;
-        event.getEntity().displayClientMessage(Component.literal(response), false);
-        event.getLevel().playSound(null, event.getEntity().blockPosition(), ModSounds.TAPE_CLICK.get(),
-                SoundSource.PLAYERS, 0.6F, stack.is(ModItems.RIFT_KEY.get()) ? 0.55F : 1.0F);
-    }
-}
