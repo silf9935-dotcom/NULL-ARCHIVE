@@ -737,6 +737,36 @@ public final class ArchiveEvents {
     }
 
     @SubscribeEvent
+    public static void onPatternSiteAfterimageTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()
+                || !net.minecraft.world.level.Level.OVERWORLD.equals(event.player.level().dimension())) return;
+        Player player = event.player;
+        CompoundTag data = player.getPersistentData();
+        if (!data.getBoolean("nullarchive_world_pattern_site_examined")
+                || !data.getBoolean("nullarchive_world_convergence_recorded")
+                || patternSiteEchoCount(data) < 3
+                || data.getBoolean("nullarchive_pattern_site_afterimage_seen")
+                || !data.getString("nullarchive_world_pattern_dimension")
+                .equals(player.level().dimension().location().toString())) return;
+        BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+        if (player.blockPosition().distSqr(site) > 64.0) return;
+
+        // Persist before emitting effects so the epilogue cannot replay after relogging.
+        data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+        player.displayClientMessage(Component.literal(
+                "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
+        player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.AMBIENT, 0.7F, 0.32F);
+        if (player.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5,
+                    site.getY() + 0.35, site.getZ() + 0.5, 8, 0.18, 0.12, 0.18, 0.002);
+            serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
+                    site.getY() + 0.8, site.getZ() + 0.5, 14, 0.25, 0.35, 0.25, 0.035);
+        }
+    }
+
+    @SubscribeEvent
     public static void onAmbientFacilityTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
         Player player = event.player;
@@ -749,32 +779,6 @@ public final class ArchiveEvents {
         BlockPos origin = new BlockPos(data.getInt("nullarchive_facility_x"),
                 data.getInt("nullarchive_facility_y"), data.getInt("nullarchive_facility_z"));
         BlockPos pos = player.blockPosition();
-
-        // One-time fourth-tone afterimage: a quiet epilogue after all three local echoes.
-        // Set the flag before emitting effects so relogs/tick retries cannot replay it.
-        if (net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
-                && data.getBoolean("nullarchive_world_pattern_site_examined")
-                && data.getBoolean("nullarchive_world_convergence_recorded")
-                && patternSiteEchoCount(data) >= 3
-                && !data.getBoolean("nullarchive_pattern_site_afterimage_seen")
-                && data.getString("nullarchive_world_pattern_dimension")
-                .equals(player.level().dimension().location().toString())) {
-            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-            if (pos.distSqr(site) <= 64.0) {
-                data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
-                player.displayClientMessage(Component.literal(
-                        "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
-                player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
-                        SoundSource.AMBIENT, 0.7F, 0.32F);
-                if (player.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5,
-                            site.getY() + 0.35, site.getZ() + 0.5, 8, 0.18, 0.12, 0.18, 0.002);
-                    serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
-                            site.getY() + 0.8, site.getZ() + 0.5, 14, 0.25, 0.35, 0.25, 0.035);
-                }
-            }
-        }
 
         String key = null, message = null;
         float pitch = 0.7F;
@@ -1798,30 +1802,3 @@ public final class ArchiveEvents {
         if (player.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.0,
                     pos.getZ() + 0.5, 10, 0.25, 0.4, 0.25, 0.08);
-        }
-    }
-
-    @SubscribeEvent
-    public static void onAnomalyBlockUse(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) return;
-        var block = event.getLevel().getBlockState(event.getPos()).getBlock();
-        if (!block.equals(ModBlocks.STATIC_BLOCK.get()) && !block.equals(ModBlocks.NULL_BLOCK.get())
-                && !block.equals(ModBlocks.CORRUPTED_STONE.get())) return;
-        // The shard has its own one-time resonance interaction; do not also escalate the generic anomaly click.
-        if (event.getItemStack().is(ModItems.NULL_SHARD.get())) return;
-
-        CompoundTag data = event.getEntity().getPersistentData();
-        if (data.getInt(PHASE_KEY) < 2) {
-            event.getEntity().displayClientMessage(Component.literal("ANOMALY // Dormant. Complete the first recording."), false);
-            return;
-        }
-        long now = event.getLevel().getGameTime();
-        if (now < data.getLong("nullarchive_anomaly_cooldown")) {
-            event.getEntity().displayClientMessage(Component.literal("ANOMALY // The surface is silent. Give the signal time to settle."), false);
-            return;
-        }
-        data.putLong("nullarchive_anomaly_cooldown", now + 40);
-        int anomaly = Math.min(data.getInt(ANOMALY_KEY) + 1, 3);
-        data.putInt(ANOMALY_KEY, anomaly);
-        String message = switch (anomaly) {
-            case 1 -> "ANOMALY 01 // The surface is warm. It has no source of heat.";
