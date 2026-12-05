@@ -742,10 +742,24 @@ public final class ArchiveEvents {
                 || !net.minecraft.world.level.Level.OVERWORLD.equals(event.player.level().dimension())) return;
         Player player = event.player;
         CompoundTag data = player.getPersistentData();
+        long now = player.level().getGameTime();
+        if (data.getBoolean("nullarchive_pattern_site_afterimage_seen")) {
+            // A short, server-timed resonance tail makes the fourth tone perceptible
+            // without creating a persistent world block or replaying the discovery.
+            long pulseUntil = data.getLong("nullarchive_pattern_site_afterimage_until");
+            if (now >= pulseUntil || now < data.getLong("nullarchive_pattern_site_afterimage_next")) return;
+            data.putLong("nullarchive_pattern_site_afterimage_next", now + 5L);
+            BlockPos pulseSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            if (player.level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.PORTAL, pulseSite.getX() + 0.5,
+                        pulseSite.getY() + 0.55, pulseSite.getZ() + 0.5, 5, 0.22, 0.18, 0.22, 0.008);
+            }
+            return;
+        }
         if (!data.getBoolean("nullarchive_world_pattern_site_examined")
                 || !data.getBoolean("nullarchive_world_convergence_recorded")
                 || patternSiteEchoCount(data) < 3
-                || data.getBoolean("nullarchive_pattern_site_afterimage_seen")
                 || !data.getString("nullarchive_world_pattern_dimension")
                 .equals(player.level().dimension().location().toString())) return;
         BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
@@ -754,6 +768,8 @@ public final class ArchiveEvents {
 
         // Persist before emitting effects so the epilogue cannot replay after relogging.
         data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+        data.putLong("nullarchive_pattern_site_afterimage_until", now + 40L);
+        data.putLong("nullarchive_pattern_site_afterimage_next", now + 5L);
         player.displayClientMessage(Component.literal(
                 "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
         player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
