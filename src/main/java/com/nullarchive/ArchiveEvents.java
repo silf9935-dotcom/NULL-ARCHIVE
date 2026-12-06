@@ -1862,3 +1862,6 @@ public final class ArchiveEvents {
         if (player.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.0,
                     pos.getZ() + 0.5, 10, 0.25, 0.4, 0.25, 0.08);
+        }
+    }
+}
