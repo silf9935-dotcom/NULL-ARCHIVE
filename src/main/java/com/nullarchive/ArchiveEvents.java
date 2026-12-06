@@ -787,6 +787,50 @@ public final class ArchiveEvents {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
         Player player = event.player;
         CompoundTag data = player.getPersistentData();
+
+        // Pattern Site's fourth tone belongs to the independent Overworld investigation,
+        // not to the generated facility tick path below.
+        if (net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
+                && data.getBoolean("nullarchive_world_pattern_site_examined")
+                && data.getBoolean("nullarchive_world_convergence_recorded")
+                && patternSiteEchoCount(data) == 3
+                && data.getString("nullarchive_world_pattern_dimension")
+                .equals(player.level().dimension().location().toString())
+                && data.contains("nullarchive_world_pattern_x")) {
+            long siteNow = player.level().getGameTime();
+            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            if (!data.getBoolean("nullarchive_pattern_site_afterimage_seen")
+                    && player.blockPosition().distSqr(site) <= 64.0
+                    && player.level() instanceof ServerLevel serverLevel) {
+                // Commit the one-shot discovery before any audiovisual side effects.
+                data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+                data.putLong("nullarchive_pattern_site_afterimage_until", siteNow + 40);
+                data.putLong("nullarchive_pattern_site_afterimage_next", siteNow + 5);
+                player.displayClientMessage(Component.literal(
+                        "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
+                player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.AMBIENT, 0.7F, 0.38F);
+                serverLevel.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5,
+                        site.getY() + 0.8, site.getZ() + 0.5, 10, 0.18, 0.3, 0.18, 0.015);
+                serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
+                        site.getY() + 0.8, site.getZ() + 0.5, 18, 0.28, 0.35, 0.28, 0.04);
+            }
+            long until = data.getLong("nullarchive_pattern_site_afterimage_until");
+            if (data.getBoolean("nullarchive_pattern_site_afterimage_seen") && siteNow < until
+                    && siteNow >= data.getLong("nullarchive_pattern_site_afterimage_next")
+                    && player.level() instanceof ServerLevel serverLevel
+                    && player.blockPosition().distSqr(site) <= 256.0) {
+                serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
+                        site.getY() + 0.7, site.getZ() + 0.5, 5, 0.12, 0.18, 0.12, 0.015);
+                data.putLong("nullarchive_pattern_site_afterimage_next", siteNow + 5);
+            }
+            if (data.getBoolean("nullarchive_pattern_site_afterimage_seen") && siteNow >= until) {
+                data.remove("nullarchive_pattern_site_afterimage_until");
+                data.remove("nullarchive_pattern_site_afterimage_next");
+            }
+        }
+
         if (!data.contains("nullarchive_facility_x") || !data.getString("nullarchive_facility_dimension").equals(player.level().dimension().location().toString())) return;
         int phase = data.getInt(PHASE_KEY);
         if (phase < 2) return;
