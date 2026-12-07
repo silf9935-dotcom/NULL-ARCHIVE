@@ -747,7 +747,8 @@ public final class ArchiveEvents {
             // A short, server-timed resonance tail makes the fourth tone perceptible
             // without creating a persistent world block or replaying the discovery.
             long pulseUntil = data.getLong("nullarchive_pattern_site_afterimage_until");
-            if (now >= pulseUntil || now < data.getLong("nullarchive_pattern_site_afterimage_next")) return;
+            if (now >= pulseUntil || now < data.getLong("nullarchive_pattern_site_afterimage_next")
+                    || player.blockPosition().distSqr(pulseSite) > 256.0) return;
             data.putLong("nullarchive_pattern_site_afterimage_next", now + 5L);
             BlockPos pulseSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
                     data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
