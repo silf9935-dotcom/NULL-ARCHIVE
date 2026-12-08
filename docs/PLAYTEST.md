@@ -50,3 +50,8 @@ This is an early mechanics prototype. It includes a command-built seven-room arc
 
 
 Implementation note: the afterimage is owned by `onPatternSiteAfterimageTick` only. The facility ambient tick handler must not also start or advance its timer; this prevents duplicate particle bursts on the same player tick. The afterimage timer is intentionally independent of facility generation and phase.
+
+
+## Pattern Site afterimage timing clarification
+
+The fourth-tone afterimage is implemented by `WorldAnomalyEvents.onPlayerTick`. The initial cue is one-shot and stores a 40-Overworld-game-tick deadline. During that window, five additional Portal particles are emitted every five ticks while the player remains within 16 blocks of the indexed site and in the recorded dimension. Leaving the radius pauses visible pulses but does not extend the deadline; the deadline is evaluated against Overworld game time while the player is ticking there. The timer is cleared when it expires. Relogging does not replay the initial cue because the discovery flag is persistent. Test by triggering the afterimage, moving beyond 16 blocks, returning before expiry, and confirming that the remaining pulses stop at the original deadline.
