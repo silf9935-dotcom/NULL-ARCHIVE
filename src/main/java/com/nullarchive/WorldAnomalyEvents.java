@@ -51,6 +51,8 @@ public final class WorldAnomalyEvents {
             if (player.blockPosition().distSqr(site) <= 64.0) {
                 // Set the flag before emitting effects so a relog or another tick cannot replay it.
                 data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
+                data.putLong("nullarchive_pattern_site_afterimage_until", level.getGameTime() + 40L);
+                data.putLong("nullarchive_pattern_site_afterimage_next", level.getGameTime() + 5L);
                 level.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5, site.getY() + 1.0,
                         site.getZ() + 0.5, 14, 0.35, 0.45, 0.35, 0.015);
                 level.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5, site.getY() + 0.8,
@@ -60,6 +62,23 @@ public final class WorldAnomalyEvents {
                 player.displayClientMessage(Component.literal(
                         "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. "
                                 + "It does not answer the recorder."), false);
+            }
+        }
+
+        // Continue the short afterimage independently of the facility event system.
+        long afterimageUntil = data.getLong("nullarchive_pattern_site_afterimage_until");
+        if (afterimageUntil > 0L) {
+            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+            boolean sameDimension = level.dimension().location().toString().equals(
+                    data.getString("nullarchive_world_pattern_dimension"));
+            if (level.getGameTime() >= afterimageUntil) {
+                data.putLong("nullarchive_pattern_site_afterimage_until", 0L);
+            } else if (sameDimension && player.blockPosition().distSqr(site) <= 256.0
+                    && level.getGameTime() >= data.getLong("nullarchive_pattern_site_afterimage_next")) {
+                level.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5, site.getY() + 0.8,
+                        site.getZ() + 0.5, 5, 0.3, 0.25, 0.3, 0.035);
+                data.putLong("nullarchive_pattern_site_afterimage_next", level.getGameTime() + 5L);
             }
         }
 
