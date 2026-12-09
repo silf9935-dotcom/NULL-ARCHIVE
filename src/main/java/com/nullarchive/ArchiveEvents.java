@@ -737,53 +737,6 @@ public final class ArchiveEvents {
     }
 
     @SubscribeEvent
-    public static void onPatternSiteAfterimageTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()
-                || !net.minecraft.world.level.Level.OVERWORLD.equals(event.player.level().dimension())) return;
-        Player player = event.player;
-        CompoundTag data = player.getPersistentData();
-        long now = player.level().getGameTime();
-        if (data.getBoolean("nullarchive_pattern_site_afterimage_seen")) {
-            // A short, server-timed resonance tail makes the fourth tone perceptible
-            // without creating a persistent world block or replaying the discovery.
-            long pulseUntil = data.getLong("nullarchive_pattern_site_afterimage_until");
-            if (now >= pulseUntil || now < data.getLong("nullarchive_pattern_site_afterimage_next")
-                    || player.blockPosition().distSqr(pulseSite) > 256.0) return;
-            data.putLong("nullarchive_pattern_site_afterimage_next", now + 5L);
-            BlockPos pulseSite = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-            if (player.level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.PORTAL, pulseSite.getX() + 0.5,
-                        pulseSite.getY() + 0.55, pulseSite.getZ() + 0.5, 5, 0.22, 0.18, 0.22, 0.008);
-            }
-            return;
-        }
-        if (!data.getBoolean("nullarchive_world_pattern_site_examined")
-                || !data.getBoolean("nullarchive_world_convergence_recorded")
-                || patternSiteEchoCount(data) < 3
-                || !data.getString("nullarchive_world_pattern_dimension")
-                .equals(player.level().dimension().location().toString())) return;
-        BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-        if (player.blockPosition().distSqr(site) > 64.0) return;
-
-        // Persist before emitting effects so the epilogue cannot replay after relogging.
-        data.putBoolean("nullarchive_pattern_site_afterimage_seen", true);
-        data.putLong("nullarchive_pattern_site_afterimage_until", now + 40L);
-        data.putLong("nullarchive_pattern_site_afterimage_next", now + 5L);
-        player.displayClientMessage(Component.literal(
-                "PATTERN SITE // The three echoes fall silent. A fourth tone remains beneath the ground. It does not answer the recorder."), false);
-        player.level().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
-                SoundSource.AMBIENT, 0.7F, 0.32F);
-        if (player.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.END_ROD, site.getX() + 0.5,
-                    site.getY() + 0.35, site.getZ() + 0.5, 8, 0.18, 0.12, 0.18, 0.002);
-            serverLevel.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5,
-                    site.getY() + 0.8, site.getZ() + 0.5, 14, 0.25, 0.35, 0.25, 0.035);
-        }
-    }
-
-    @SubscribeEvent
     public static void onAmbientFacilityTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
         Player player = event.player;
