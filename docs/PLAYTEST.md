@@ -55,3 +55,8 @@ Implementation note: the afterimage is owned by `onPatternSiteAfterimageTick` on
 ## Pattern Site afterimage timing clarification
 
 The fourth-tone afterimage is implemented by `WorldAnomalyEvents.onPlayerTick`. The initial cue is one-shot and stores a 40-Overworld-game-tick deadline. During that window, five additional Portal particles are emitted every five ticks while the player remains within 16 blocks of the indexed site and in the recorded dimension. Leaving the radius pauses visible pulses but does not extend the deadline; the deadline is evaluated against Overworld game time while the player is ticking there. The timer is cleared when it expires. Relogging does not replay the initial cue because the discovery flag is persistent. Test by triggering the afterimage, moving beyond 16 blocks, returning before expiry, and confirming that the remaining pulses stop at the original deadline.
+
+
+### Regression check — single owner for Pattern Site afterimage
+
+The fourth-tone trigger and its 40-tick particle tail are owned by `WorldAnomalyEvents.onPlayerTick` only. `ArchiveEvents` must not register a second Pattern Site afterimage tick handler. Verify that returning within eight blocks after all prerequisites plays the chime once, then emits at most one portal pulse every five ticks while within sixteen blocks; leaving the radius pauses visible pulses without extending the expiry. Rejoining must not replay the one-time discovery. This check is specifically intended to catch duplicate event subscribers and timer drift.
