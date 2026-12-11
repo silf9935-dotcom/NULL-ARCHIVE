@@ -395,6 +395,14 @@ public final class ArchiveEvents {
                     : " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground.") : "")), false);
             player.displayClientMessage(Component.literal("PATTERN SITE ECHO // " + patternSiteEchoStatus(player, data)
                     + " // Local records: " + patternSiteEchoCount(data) + "/3"), false);
+            String missingDirectionStatus = !data.getBoolean("nullarchive_world_pattern_site_examined")
+                    || !data.getBoolean("nullarchive_world_convergence_recorded")
+                    || patternSiteEchoCount(data) < 3
+                    || !data.getBoolean("nullarchive_pattern_site_afterimage_seen") ? "LOCKED"
+                    : data.getBoolean("nullarchive_pattern_site_missing_direction") ? "RECORDED"
+                    : "READY — approach the north side and use the Null Shard on the site";
+            player.displayClientMessage(Component.literal("MISSING DIRECTION // " + missingDirectionStatus
+                    + " // Optional record; does not affect the standard ending."), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
