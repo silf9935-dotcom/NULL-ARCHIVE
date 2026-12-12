@@ -60,8 +60,8 @@ public final class PatternDirectionSecretEvents {
         }
 
         // The three recorded anchors are west, south, and east. The unoccupied
-        // cardinal sector is north; diagonal approaches are deliberately rejected.
-        if (dz >= 0L || Math.abs(dz) <= Math.abs(dx)) {
+        // cardinal line is north; even north-dominant diagonal approaches are rejected.
+        if (dz >= 0L || dx != 0L) {
             player.displayClientMessage(Component.literal(
                     "MISSING DIRECTION // The shard catches a weak return, but this approach repeats an indexed direction. Try the remaining side of the site."), false);
             event.getLevel().playSound(null, site, SoundEvents.AMETHYST_BLOCK_CHIME,
