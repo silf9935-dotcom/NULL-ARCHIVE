@@ -69,7 +69,7 @@ After the Pattern Site inscription, Field Convergence, all three local echoes, a
 
 ### Journal regression — Missing Direction
 
-After the prerequisites for `MISSING DIRECTION` are met, `/archivejournal` must show `MISSING DIRECTION // READY`. A successful north-sector interaction changes it to `RECORDED`; a relog must preserve that state. Before the prerequisites are complete it must show `LOCKED`. This optional record remains separate from the eight standard clues and does not change the ending requirements. The direction is determined by the player's position relative to the stored site (north is negative Z), not by camera yaw; diagonal and non-north sectors are rejected by the dominant-axis check.
+After the prerequisites for `MISSING DIRECTION` are met, `/archivejournal` must show `MISSING DIRECTION // READY`. A successful north-sector interaction changes it to `RECORDED`; a relog must preserve that state. Before the prerequisites are complete it must show `LOCKED`. This optional record remains separate from the eight standard clues and does not change the ending requirements. The direction is determined by the player's position relative to the stored site (north is negative Z), not by camera yaw; only an exactly north-aligned block position (same X as the site, negative Z offset) is accepted; every diagonal is rejected.
 
 
 ### Missing Direction cardinality regression
