@@ -400,7 +400,7 @@ public final class ArchiveEvents {
                     || patternSiteEchoCount(data) < 3
                     || !data.getBoolean("nullarchive_pattern_site_afterimage_seen") ? "LOCKED"
                     : data.getBoolean("nullarchive_pattern_site_missing_direction") ? "RECORDED"
-                    : "READY — approach the north side and use the Null Shard on the site";
+                    : "READY — stand due north (same X, negative Z), 3–8 blocks from center; use Null Shard on a block within 3 blocks of the site";
             player.displayClientMessage(Component.literal("MISSING DIRECTION // " + missingDirectionStatus
                     + " // Optional record; does not affect the standard ending."), false);
             String nextStep;
