@@ -403,6 +403,13 @@ public final class ArchiveEvents {
                     : "READY — stand due north (same X, negative Z), 3–8 blocks from center; use Null Shard on a block within 3 blocks of the site";
             player.displayClientMessage(Component.literal("MISSING DIRECTION // " + missingDirectionStatus
                     + " // Optional record; does not affect the standard ending."), false);
+            String witnessStatus = !data.getBoolean("nullarchive_pattern_site_missing_direction") ? "LOCKED"
+                    : data.getBoolean("nullarchive_unlisted_witness_recorded") ? "RECORDED"
+                    : data.getBoolean("nullarchive_unlisted_witness_scanned")
+                    ? "SIGNAL INDEXED — use Null Shard on ground near the northern marker"
+                    : "READY — scan the northern marker with the EMF Reader";
+            player.displayClientMessage(Component.literal("THE UNLISTED WITNESS // " + witnessStatus
+                    + " // Optional record; does not affect the standard ending."), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
