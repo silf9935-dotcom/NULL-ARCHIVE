@@ -22,7 +22,9 @@ public final class UnlistedWitnessEvents {
     private UnlistedWitnessEvents() {}
 
     private static boolean unlocked(net.minecraft.nbt.CompoundTag data) {
-        return data.getBoolean("nullarchive_pattern_site_missing_direction")
+        return Level.OVERWORLD.location().toString().equals(
+                    data.getString("nullarchive_world_pattern_dimension"))
+                && data.getBoolean("nullarchive_pattern_site_missing_direction")
                 && data.getBoolean("nullarchive_world_pattern_site_examined")
                 && data.getBoolean("nullarchive_world_convergence_recorded")
                 && (data.getInt("nullarchive_pattern_site_echo_flags") & 7) == 7
