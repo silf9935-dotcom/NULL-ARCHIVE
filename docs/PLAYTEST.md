@@ -83,3 +83,8 @@ Stand north of the site with the same block X coordinate as the stored center an
 ### Unlisted Witness dimension-isolation regression
 
 After recording MISSING DIRECTION in the Overworld, scan the northern marker with the EMF Reader and index it with the Null Shard. The witness scan must only unlock when the stored Pattern Site dimension is exactly the Overworld. If test data is stale or points to another dimension, neither scanning nor indexing may proceed, even if the player is currently in the Overworld near the stored coordinates. Existing Overworld saves retain their current flags and coordinates; this guard only rejects inconsistent cross-dimension state. Confirm normal scan/index flow, relog persistence, and that facility reset/generation do not clear the optional record.
+
+
+### Unlisted Witness indexed-site integrity regression
+
+Use a normal Overworld save with MISSING DIRECTION recorded and verify the northern EMF scan and Null Shard indexing still work. For a defensive-data test, preserve the witness prerequisite flags but remove one or more of `nullarchive_world_pattern_x`, `nullarchive_world_pattern_y`, or `nullarchive_world_pattern_z`, or clear `nullarchive_world_pattern_unlocked`. Neither the EMF scan nor the shard interaction may treat the missing coordinates as the world origin or create a witness record. Restore a legitimately indexed Pattern Site and confirm the existing scan/index flags and normal flow remain intact. This guard does not rename, reset, or migrate any persistent keys.
