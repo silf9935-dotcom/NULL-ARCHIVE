@@ -22,7 +22,13 @@ public final class UnlistedWitnessEvents {
     private UnlistedWitnessEvents() {}
 
     private static boolean unlocked(net.minecraft.nbt.CompoundTag data) {
-        return Level.OVERWORLD.location().toString().equals(
+        // Do not interpret absent coordinates as the valid world origin (0, 0, 0).
+        // The unlock flag and all three coordinate fields must come from an indexed site.
+        return data.getBoolean("nullarchive_world_pattern_unlocked")
+                && data.contains("nullarchive_world_pattern_x")
+                && data.contains("nullarchive_world_pattern_y")
+                && data.contains("nullarchive_world_pattern_z")
+                && Level.OVERWORLD.location().toString().equals(
                     data.getString("nullarchive_world_pattern_dimension"))
                 && data.getBoolean("nullarchive_pattern_site_missing_direction")
                 && data.getBoolean("nullarchive_world_pattern_site_examined")
