@@ -88,3 +88,7 @@ After recording MISSING DIRECTION in the Overworld, scan the northern marker wit
 ### Unlisted Witness indexed-site integrity regression
 
 Use a normal Overworld save with MISSING DIRECTION recorded and verify the northern EMF scan and Null Shard indexing still work. For a defensive-data test, preserve the witness prerequisite flags but remove one or more of `nullarchive_world_pattern_x`, `nullarchive_world_pattern_y`, or `nullarchive_world_pattern_z`, or clear `nullarchive_world_pattern_unlocked`. Neither the EMF scan nor the shard interaction may treat the missing coordinates as the world origin or create a witness record. Restore a legitimately indexed Pattern Site and confirm the existing scan/index flags and normal flow remain intact. This guard does not rename, reset, or migrate any persistent keys.
+
+### Unlisted Witness journal-state consistency regression
+
+After recording MISSING DIRECTION, verify that /archivejournal only offers the EMF scan when the saved Pattern Site is indexed with all three coordinate fields and its recorded dimension is the Overworld. In another dimension the journal must say RETURN TO THE OVERWORLD; with a missing coordinate, cleared unlock flag, or non-Overworld saved dimension it must report SITE DATA INVALID rather than READY. Restore a valid Overworld site and confirm the existing scan/index flow still progresses through READY, SIGNAL INDEXED, and RECORDED. This is display-state validation only: it does not migrate or clear any witness or investigation flags.
