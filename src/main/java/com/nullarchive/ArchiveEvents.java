@@ -403,7 +403,16 @@ public final class ArchiveEvents {
                     : "READY — stand due north (same X, negative Z), 3–8 blocks from center; use Null Shard on a block within 3 blocks of the site";
             player.displayClientMessage(Component.literal("MISSING DIRECTION // " + missingDirectionStatus
                     + " // Optional record; does not affect the standard ending."), false);
+            boolean witnessSiteValid = data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && data.contains("nullarchive_world_pattern_x")
+                    && data.contains("nullarchive_world_pattern_y")
+                    && data.contains("nullarchive_world_pattern_z")
+                    && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
+                            data.getString("nullarchive_world_pattern_dimension"));
             String witnessStatus = !data.getBoolean("nullarchive_pattern_site_missing_direction") ? "LOCKED"
+                    : !witnessSiteValid ? "SITE DATA INVALID — re-index the Pattern Site"
+                    : !net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
+                    ? "RETURN TO THE OVERWORLD"
                     : data.getBoolean("nullarchive_unlisted_witness_recorded") ? "RECORDED"
                     : data.getBoolean("nullarchive_unlisted_witness_scanned")
                     ? "SIGNAL INDEXED — use Null Shard on ground near the northern marker"
