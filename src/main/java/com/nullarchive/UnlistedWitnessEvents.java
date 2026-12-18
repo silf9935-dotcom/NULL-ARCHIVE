@@ -55,6 +55,10 @@ public final class UnlistedWitnessEvents {
         if (player.blockPosition().distSqr(target) > 64.0) return;
         long now = event.getLevel().getGameTime();
         if (now < data.getLong(COOLDOWN)) return;
+
+        // This valid nearby scan belongs to the investigation interaction, not to
+        // any generic item-use behavior. Consume it before changing persistent state.
+        event.setCanceled(true);
         data.putLong(COOLDOWN, now + 20L);
         if (!data.getBoolean(SCANNED)) {
             data.putBoolean(SCANNED, true);
