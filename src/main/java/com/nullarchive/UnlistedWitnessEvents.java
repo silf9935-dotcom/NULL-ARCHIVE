@@ -53,12 +53,13 @@ public final class UnlistedWitnessEvents {
 
         BlockPos target = witnessPoint(data);
         if (player.blockPosition().distSqr(target) > 64.0) return;
+        // Once the player is in range with the correct tool, this investigation
+        // owns the interaction even while its recalibration window is active.
+        // Consume before checking the cooldown so generic item-use behavior cannot run.
+        event.setCanceled(true);
         long now = event.getLevel().getGameTime();
         if (now < data.getLong(COOLDOWN)) return;
 
-        // This valid nearby scan belongs to the investigation interaction, not to
-        // any generic item-use behavior. Consume it before changing persistent state.
-        event.setCanceled(true);
         data.putLong(COOLDOWN, now + 20L);
         if (!data.getBoolean(SCANNED)) {
             data.putBoolean(SCANNED, true);
