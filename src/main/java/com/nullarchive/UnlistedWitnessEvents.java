@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -99,5 +101,36 @@ public final class UnlistedWitnessEvents {
             server.sendParticles(ParticleTypes.ASH, target.getX() + 0.5,
                     target.getY() + 1.0, target.getZ() + 0.5, 8, 0.15, 0.2, 0.15, 0.003);
         }
+    }
+
+    /**
+     * A single delayed response rewards returning to the marker after indexing.
+     * It is player-persistent, harmless, and independent of facility progression.
+     */
+    @SubscribeEvent
+    public static void onWitnessReturn(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
+        Player player = event.player;
+        if (!(player.level() instanceof ServerLevel level)
+                || !Level.OVERWORLD.equals(level.dimension())) return;
+
+        var data = player.getPersistentData();
+        if (!data.getBoolean(RECORDED)
+                || data.getBoolean("nullarchive_unlisted_witness_response_seen")
+                || !unlocked(data)) return;
+
+        BlockPos target = witnessPoint(data);
+        if (player.blockPosition().distSqr(target) > 16.0) return;
+
+        // Persist before effects so relogging or another tick cannot replay the response.
+        data.putBoolean("nullarchive_unlisted_witness_response_seen", true);
+        player.displayClientMessage(Component.literal(
+                "THE UNLISTED WITNESS // A second voice answers from beneath the marker. The recording contains no additional words."), false);
+        level.playSound(null, target, SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.AMBIENT, 0.35F, 0.18F);
+        level.sendParticles(ParticleTypes.PORTAL, target.getX() + 0.5,
+                target.getY() + 0.65, target.getZ() + 0.5, 10, 0.22, 0.18, 0.22, 0.012);
+        level.sendParticles(ParticleTypes.ASH, target.getX() + 0.5,
+                target.getY() + 0.15, target.getZ() + 0.5, 5, 0.18, 0.05, 0.18, 0.001);
     }
 }
