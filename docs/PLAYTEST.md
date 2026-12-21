@@ -105,3 +105,8 @@ After the witness prerequisites are complete, stand within eight blocks of the n
 ### Unlisted Witness return response
 
 After THE UNLISTED WITNESS is recorded, return within four blocks of its northern marker in the Overworld. The marker emits one quiet, low-pitched amethyst response with a brief Portal/Ash particle trace and the message that a second voice answered without adding words. The response is cosmetic and fires once per player; `nullarchive_unlisted_witness_response_seen` is set before effects, so relogging or remaining in range cannot replay it. Leaving the marker before the first return must not consume the response. It does not change evidence, instability, World Traces, tape phase, or any standard ending requirement. Confirm the response triggers on the first eligible return, remains silent on subsequent visits and after relog, and is unaffected by facility reset/generation.
+
+
+### Overworld anomaly sleep regression
+
+In a normal Overworld survival world, verify that ambient anomaly exposure advances while awake but pauses while the player is sleeping. Sleep through the first quiet-period boundary and confirm that no random anomaly is triggered from the bed during the sleep tick. After waking, normal anomaly scheduling resumes. Also start a temporary field residue before sleeping: its expiry remains tied to Overworld game time and must not be extended by this guard. This check is cosmetic only; sleeping does not alter evidence, World Traces, Pattern Site flags, or facility progression.
