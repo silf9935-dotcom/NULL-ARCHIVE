@@ -82,6 +82,11 @@ public final class WorldAnomalyEvents {
             }
         }
 
+        // Sleeping is a deliberate quiet interval: do not advance anomaly exposure or
+        // roll a new encounter while the player is in bed. Active residue expiry above
+        // still uses world time, so sleeping cannot extend a signal's lifetime.
+        if (player.isSleeping()) return;
+
         long played = data.getLong(PLAY_TIME) + 1L;
         data.putLong(PLAY_TIME, played);
 
