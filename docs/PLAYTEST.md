@@ -110,3 +110,8 @@ After THE UNLISTED WITNESS is recorded, return within four blocks of its norther
 ### Overworld anomaly sleep regression
 
 In a normal Overworld survival world, verify that ambient anomaly exposure advances while awake but pauses while the player is sleeping. Sleep through the first quiet-period boundary and confirm that no random anomaly is triggered from the bed during the sleep tick. After waking, normal anomaly scheduling resumes. Also start a temporary field residue before sleeping: its expiry remains tied to Overworld game time and must not be extended by this guard. This check is cosmetic only; sleeping does not alter evidence, World Traces, Pattern Site flags, or facility progression.
+
+
+### Pattern Site afterimage indexed-coordinate integrity regression
+
+For a defensive-data test, preserve the convergence, three-echo, and examined flags but clear `nullarchive_world_pattern_unlocked` or remove any one of `nullarchive_world_pattern_x`, `nullarchive_world_pattern_y`, or `nullarchive_world_pattern_z`. Approaching world origin or the stale partial coordinate must not trigger the fourth-tone afterimage or start its 40-tick particle tail. Restore a legitimately indexed Pattern Site with all coordinate fields and confirm the normal one-shot afterimage still triggers within eight blocks after prerequisites are complete. Verify that relogging and facility reset/generation do not replay or erase a valid afterimage discovery. This guard does not migrate or clear any persistent data.
