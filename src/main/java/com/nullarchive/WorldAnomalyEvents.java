@@ -40,7 +40,11 @@ public final class WorldAnomalyEvents {
         }
         // The completed local-echo sequence leaves one final, harmless afterimage.
         // Trigger it only when the player deliberately returns to the indexed site.
-        if (data.getBoolean("nullarchive_world_pattern_site_examined")
+        if (data.getBoolean("nullarchive_world_pattern_unlocked")
+                && data.contains("nullarchive_world_pattern_x")
+                && data.contains("nullarchive_world_pattern_y")
+                && data.contains("nullarchive_world_pattern_z")
+                && data.getBoolean("nullarchive_world_pattern_site_examined")
                 && data.getBoolean("nullarchive_world_convergence_recorded")
                 && (data.getInt("nullarchive_pattern_site_echo_flags") & 7) == 7
                 && !data.getBoolean("nullarchive_pattern_site_afterimage_seen")
