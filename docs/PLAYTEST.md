@@ -115,3 +115,8 @@ In a normal Overworld survival world, verify that ambient anomaly exposure advan
 ### Pattern Site afterimage indexed-coordinate integrity regression
 
 For a defensive-data test, preserve the convergence, three-echo, and examined flags but clear `nullarchive_world_pattern_unlocked` or remove any one of `nullarchive_world_pattern_x`, `nullarchive_world_pattern_y`, or `nullarchive_world_pattern_z`. Approaching world origin or the stale partial coordinate must not trigger the fourth-tone afterimage or start its 40-tick particle tail. Restore a legitimately indexed Pattern Site with all coordinate fields and confirm the normal one-shot afterimage still triggers within eight blocks after prerequisites are complete. Verify that relogging and facility reset/generation do not replay or erase a valid afterimage discovery. This guard does not migrate or clear any persistent data.
+
+
+### Pattern Site afterimage active-tail integrity regression
+
+Trigger the fourth-tone afterimage in a valid indexed Overworld Pattern Site, then test defensive save corruption while its 40-tick particle tail is still active. If the unlock flag is cleared or any stored X/Y/Z coordinate is removed, the remaining tail must stop and its expiry key must be cleared; it must not construct a fallback BlockPos at (0, 0, 0) or emit particles there. With all indexed-site fields intact, the existing tail still emits at most one Portal pulse every five ticks while the player is within sixteen blocks and in the recorded dimension, and it ends at the original deadline. This guard does not replay the one-shot cue, migrate progress, or alter any evidence, echo, trace, or ending state.
