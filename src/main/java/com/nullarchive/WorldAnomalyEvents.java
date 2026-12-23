@@ -72,17 +72,26 @@ public final class WorldAnomalyEvents {
         // Continue the short afterimage independently of the facility event system.
         long afterimageUntil = data.getLong("nullarchive_pattern_site_afterimage_until");
         if (afterimageUntil > 0L) {
-            BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
-                    data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
-            boolean sameDimension = level.dimension().location().toString().equals(
-                    data.getString("nullarchive_world_pattern_dimension"));
-            if (level.getGameTime() >= afterimageUntil) {
+            // The one-shot cue may already have fired when a save is edited or partially
+            // restored. Never let a missing coordinate silently turn the particle tail
+            // into a false effect at the world origin.
+            boolean indexedSitePresent = data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && data.contains("nullarchive_world_pattern_x")
+                    && data.contains("nullarchive_world_pattern_y")
+                    && data.contains("nullarchive_world_pattern_z");
+            if (!indexedSitePresent || level.getGameTime() >= afterimageUntil) {
                 data.putLong("nullarchive_pattern_site_afterimage_until", 0L);
-            } else if (sameDimension && player.blockPosition().distSqr(site) <= 256.0
-                    && level.getGameTime() >= data.getLong("nullarchive_pattern_site_afterimage_next")) {
-                level.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5, site.getY() + 0.8,
-                        site.getZ() + 0.5, 5, 0.3, 0.25, 0.3, 0.035);
-                data.putLong("nullarchive_pattern_site_afterimage_next", level.getGameTime() + 5L);
+            } else {
+                BlockPos site = new BlockPos(data.getInt("nullarchive_world_pattern_x"),
+                        data.getInt("nullarchive_world_pattern_y"), data.getInt("nullarchive_world_pattern_z"));
+                boolean sameDimension = level.dimension().location().toString().equals(
+                        data.getString("nullarchive_world_pattern_dimension"));
+                if (sameDimension && player.blockPosition().distSqr(site) <= 256.0
+                        && level.getGameTime() >= data.getLong("nullarchive_pattern_site_afterimage_next")) {
+                    level.sendParticles(ParticleTypes.PORTAL, site.getX() + 0.5, site.getY() + 0.8,
+                            site.getZ() + 0.5, 5, 0.3, 0.25, 0.3, 0.035);
+                    data.putLong("nullarchive_pattern_site_afterimage_next", level.getGameTime() + 5L);
+                }
             }
         }
 
