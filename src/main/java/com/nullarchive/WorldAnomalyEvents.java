@@ -38,6 +38,35 @@ public final class WorldAnomalyEvents {
             data.putBoolean("nullarchive_world_signal_active", false);
             data.putBoolean("nullarchive_world_signal_scanned", false);
         }
+        // A localized footstep residue has one final, optional close-range response.
+        // It is deliberately separate from Field Recorder capture: the trace remains active
+        // and can still be preserved normally after the player examines its exact location.
+        boolean activeFootsteps = data.getBoolean("nullarchive_world_signal_active")
+                && data.getBoolean("nullarchive_world_signal_scanned")
+                && data.getInt("nullarchive_world_signal_type") == 0
+                && level.dimension().location().toString().equals(
+                        data.getString("nullarchive_world_signal_dimension"))
+                && level.getGameTime() < data.getLong("nullarchive_world_signal_expires")
+                && !data.getBoolean("nullarchive_footsteps_response_seen");
+        if (activeFootsteps) {
+            BlockPos footsteps = new BlockPos(data.getInt("nullarchive_world_signal_x"),
+                    data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"));
+            if (player.blockPosition().distSqr(footsteps) <= 4.0) {
+                // Persist first: a relog or a second tick must not replay the response.
+                data.putBoolean("nullarchive_footsteps_response_seen", true);
+                level.playSound(null, footsteps, SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.AMBIENT, 0.3F, 0.22F);
+                level.sendParticles(ParticleTypes.ASH, footsteps.getX() + 0.5,
+                        footsteps.getY() + 0.12, footsteps.getZ() + 0.5, 7,
+                        0.16, 0.035, 0.16, 0.001);
+                level.sendParticles(ParticleTypes.PORTAL, footsteps.getX() + 0.5,
+                        footsteps.getY() + 0.65, footsteps.getZ() + 0.5, 6,
+                        0.12, 0.16, 0.12, 0.008);
+                player.displayClientMessage(Component.literal(
+                        "FOOTSTEP RESIDUE // You found the last print. It points toward the place where you were standing."), false);
+            }
+        }
+
         // The completed local-echo sequence leaves one final, harmless afterimage.
         // Trigger it only when the player deliberately returns to the indexed site.
         if (data.getBoolean("nullarchive_world_pattern_unlocked")
