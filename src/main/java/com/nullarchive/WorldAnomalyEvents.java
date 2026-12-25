@@ -7,6 +7,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import com.nullarchive.registry.ModItems;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -144,6 +146,48 @@ public final class WorldAnomalyEvents {
         int tier = played < 12000L ? 0 : played < 36000L ? 1 : 2;
         triggerEvent(player, level, tier);
         data.putLong(NEXT_EVENT, now + 2400L + player.getRandom().nextInt(3600));
+    }
+
+    /**
+     * The Null Shard can preserve the final footprint after the player has heard
+     * its close-range response. This optional record does not consume the shard
+     * or interfere with the active Field Recorder residue.
+     */
+    @SubscribeEvent
+    public static void onFootstepResidueIndex(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()
+                || !event.getItemStack().is(ModItems.NULL_SHARD.get())
+                || !Level.OVERWORLD.equals(event.getLevel().dimension())) return;
+
+        Player player = event.getEntity();
+        var data = player.getPersistentData();
+        if (!data.getBoolean("nullarchive_world_signal_active")
+                || !data.getBoolean("nullarchive_world_signal_scanned")
+                || data.getInt("nullarchive_world_signal_type") != 0
+                || !data.getBoolean("nullarchive_footsteps_response_seen")
+                || data.getBoolean("nullarchive_footsteps_recorded")
+                || !Level.OVERWORLD.location().toString().equals(
+                        data.getString("nullarchive_world_signal_dimension"))
+                || event.getLevel().getGameTime() >= data.getLong("nullarchive_world_signal_expires")) return;
+
+        BlockPos residue = new BlockPos(data.getInt("nullarchive_world_signal_x"),
+                data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"));
+        if (event.getPos().distSqr(residue) > 9.0
+                || player.blockPosition().distSqr(residue) > 25.0) return;
+
+        event.setCanceled(true);
+        // Persist before feedback; retries and relogs cannot duplicate the record.
+        data.putBoolean("nullarchive_footsteps_recorded", true);
+        player.displayClientMessage(Component.literal(
+                "FOOTSTEP RESIDUE // RECORD 001 — THE LAST PRINT INDEXED. The mark faces inward."), false);
+        event.getLevel().playSound(null, residue, SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 0.55F, 0.3F);
+        if (event.getLevel() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.ASH, residue.getX() + 0.5,
+                    residue.getY() + 0.08, residue.getZ() + 0.5, 10, 0.18, 0.025, 0.18, 0.001);
+            server.sendParticles(ParticleTypes.PORTAL, residue.getX() + 0.5,
+                    residue.getY() + 0.7, residue.getZ() + 0.5, 14, 0.22, 0.25, 0.22, 0.025);
+        }
     }
 
     private static void triggerEvent(Player player, ServerLevel level, int tier) {
