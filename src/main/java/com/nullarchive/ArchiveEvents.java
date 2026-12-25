@@ -419,6 +419,18 @@ public final class ArchiveEvents {
                     : "READY — scan the northern marker with the EMF Reader";
             player.displayClientMessage(Component.literal("THE UNLISTED WITNESS // " + witnessStatus
                     + " // Optional record; does not affect the standard ending."), false);
+            String footstepStatus = data.getBoolean("nullarchive_footsteps_recorded") ? "RECORDED"
+                    : data.getBoolean("nullarchive_world_signal_active")
+                    && data.getInt("nullarchive_world_signal_type") == 0
+                    && data.getBoolean("nullarchive_world_signal_scanned")
+                    && data.getBoolean("nullarchive_footsteps_response_seen")
+                    && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
+                            data.getString("nullarchive_world_signal_dimension"))
+                    && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires")
+                    ? "READY — use Null Shard on the last print"
+                    : "LOCKED — localize FOOTSTEP RESIDUE, then return to its exact position";
+            player.displayClientMessage(Component.literal("THE LAST PRINT // " + footstepStatus
+                    + " // Optional field record; does not affect the standard ending."), false);
             String nextStep;
             if (data.getBoolean("nullarchive_ending_complete")) nextStep = "COMPLETE // The Rift is sealed. The archive has no further instructions.";
             else if (phase == 0) nextStep = "NEXT // Use the Field Recorder to begin the Intake recording.";
