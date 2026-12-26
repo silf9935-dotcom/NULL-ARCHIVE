@@ -46,6 +46,9 @@ public final class WorldAnomalyEvents {
         boolean activeFootsteps = data.getBoolean("nullarchive_world_signal_active")
                 && data.getBoolean("nullarchive_world_signal_scanned")
                 && data.getInt("nullarchive_world_signal_type") == 0
+                && data.contains("nullarchive_world_signal_x")
+                && data.contains("nullarchive_world_signal_y")
+                && data.contains("nullarchive_world_signal_z")
                 && level.dimension().location().toString().equals(
                         data.getString("nullarchive_world_signal_dimension"))
                 && level.getGameTime() < data.getLong("nullarchive_world_signal_expires")
@@ -164,6 +167,9 @@ public final class WorldAnomalyEvents {
         if (!data.getBoolean("nullarchive_world_signal_active")
                 || !data.getBoolean("nullarchive_world_signal_scanned")
                 || data.getInt("nullarchive_world_signal_type") != 0
+                || !data.contains("nullarchive_world_signal_x")
+                || !data.contains("nullarchive_world_signal_y")
+                || !data.contains("nullarchive_world_signal_z")
                 || !data.getBoolean("nullarchive_footsteps_response_seen")
                 || data.getBoolean("nullarchive_footsteps_recorded")
                 || !Level.OVERWORLD.location().toString().equals(
