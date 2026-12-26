@@ -419,13 +419,22 @@ public final class ArchiveEvents {
                     : "READY — scan the northern marker with the EMF Reader";
             player.displayClientMessage(Component.literal("THE UNLISTED WITNESS // " + witnessStatus
                     + " // Optional record; does not affect the standard ending."), false);
+            boolean footstepSiteValid = data.contains("nullarchive_world_signal_x")
+                    && data.contains("nullarchive_world_signal_y")
+                    && data.contains("nullarchive_world_signal_z")
+                    && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
+                            data.getString("nullarchive_world_signal_dimension"));
             String footstepStatus = data.getBoolean("nullarchive_footsteps_recorded") ? "RECORDED"
                     : data.getBoolean("nullarchive_world_signal_active")
                     && data.getInt("nullarchive_world_signal_type") == 0
                     && data.getBoolean("nullarchive_world_signal_scanned")
+                    && !footstepSiteValid ? "SITE DATA INVALID — residue coordinates or dimension are missing"
+                    : data.getBoolean("nullarchive_world_signal_active")
+                    && data.getInt("nullarchive_world_signal_type") == 0
+                    && data.getBoolean("nullarchive_world_signal_scanned")
                     && data.getBoolean("nullarchive_footsteps_response_seen")
-                    && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
-                            data.getString("nullarchive_world_signal_dimension"))
+                    && footstepSiteValid
+                    && net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
                     && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires")
                     ? "READY — use Null Shard on the last print"
                     : "LOCKED — localize FOOTSTEP RESIDUE, then return to its exact position";
