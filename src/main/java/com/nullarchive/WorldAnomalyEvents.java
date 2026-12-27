@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
 import com.nullarchive.registry.ModItems;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.level.Level;
@@ -158,7 +159,10 @@ public final class WorldAnomalyEvents {
      */
     @SubscribeEvent
     public static void onFootstepResidueIndex(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()
+        // RightClickBlock fires once per hand. Only the main-hand attempt owns this
+        // interaction so an off-hand shard cannot create a second path or feedback.
+        if (event.getHand() != InteractionHand.MAIN_HAND
+                || event.getLevel().isClientSide()
                 || !event.getItemStack().is(ModItems.NULL_SHARD.get())
                 || !Level.OVERWORLD.equals(event.getLevel().dimension())) return;
 
