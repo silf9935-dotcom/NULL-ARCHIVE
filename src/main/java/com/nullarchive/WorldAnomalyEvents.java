@@ -220,6 +220,12 @@ public final class WorldAnomalyEvents {
         data.putString("nullarchive_world_signal_dimension", level.dimension().location().toString());
         data.putLong("nullarchive_world_signal_expires", level.getGameTime() + 600L);
         data.putInt("nullarchive_world_signal_type", event);
+        if (event == 0) {
+            // The close-range response belongs to this residue, not to the player forever.
+            // A later footstep event must be able to produce its own response; the separate
+            // recorded flag remains one-shot for the optional journal entry.
+            data.putBoolean("nullarchive_footsteps_response_seen", false);
+        }
 
         switch (event) {
             case 0 -> {
