@@ -138,3 +138,8 @@ In a normal Overworld world, trigger and localize a FOOTSTEP RESIDUE, then verif
 ### Footstep indexing hand-ownership regression
 
 Equip the Null Shard in the main hand and perform the valid THE LAST PRINT interaction. Confirm one record, one message, and one audiovisual response. Repeat with the shard only in the off hand: the optional indexing handler must not record, cancel, or emit feedback. With the shard in the main hand and a different off-hand item, confirm the record still occurs exactly once. Repeat the valid interaction after recording and confirm no duplicate response. This guards the Forge RightClickBlock event's per-hand dispatch without changing the existing prerequisites, persistent flag, item consumption, or Field Recorder flow.
+
+
+### Repeated FOOTSTEP RESIDUE response lifecycle regression
+
+In an Overworld survival session, trigger a FOOTSTEP RESIDUE, localize it with the EMF Reader, and return within two blocks to receive its close-range response. Allow that residue to expire, then trigger and localize a later FOOTSTEP RESIDUE. The later residue must produce its own close-range response: `nullarchive_footsteps_response_seen` is scoped to the current footstep event and must be reset when a new type-0 signal is created. The optional `nullarchive_footsteps_recorded` flag remains a separate player-wide one-shot, so a second response must not create a duplicate RECORD 001. Confirm other signal types do not reset or trigger the footstep response, relogging during one residue does not replay its response, and ordinary Field Recorder capture, unique-frequency counts, Pattern Site progress, facility clues, and ending requirements remain unchanged.
