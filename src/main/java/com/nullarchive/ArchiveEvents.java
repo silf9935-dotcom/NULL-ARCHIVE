@@ -395,11 +395,20 @@ public final class ArchiveEvents {
                     : " // Survey three distinct sides with the EMF Reader, then return within four blocks and use the Null Shard on nearby ground.") : "")), false);
             player.displayClientMessage(Component.literal("PATTERN SITE ECHO // " + patternSiteEchoStatus(player, data)
                     + " // Local records: " + patternSiteEchoCount(data) + "/3"), false);
-            String missingDirectionStatus = !data.getBoolean("nullarchive_world_pattern_site_examined")
+            boolean missingDirectionSiteValid = data.getBoolean("nullarchive_world_pattern_unlocked")
+                    && data.contains("nullarchive_world_pattern_x")
+                    && data.contains("nullarchive_world_pattern_y")
+                    && data.contains("nullarchive_world_pattern_z")
+                    && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
+                            data.getString("nullarchive_world_pattern_dimension"));
+            String missingDirectionStatus = data.getBoolean("nullarchive_pattern_site_missing_direction") ? "RECORDED"
+                    : !data.getBoolean("nullarchive_world_pattern_site_examined")
                     || !data.getBoolean("nullarchive_world_convergence_recorded")
                     || patternSiteEchoCount(data) < 3
                     || !data.getBoolean("nullarchive_pattern_site_afterimage_seen") ? "LOCKED"
-                    : data.getBoolean("nullarchive_pattern_site_missing_direction") ? "RECORDED"
+                    : !missingDirectionSiteValid ? "SITE DATA INVALID — re-index the Pattern Site"
+                    : !net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
+                    ? "RETURN TO THE OVERWORLD"
                     : "READY — stand due north (same X, negative Z), 3–8 blocks from center; use Null Shard on a block within 3 blocks of the site";
             player.displayClientMessage(Component.literal("MISSING DIRECTION // " + missingDirectionStatus
                     + " // Optional record; does not affect the standard ending."), false);
