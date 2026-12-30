@@ -147,3 +147,12 @@ In an Overworld survival session, trigger a FOOTSTEP RESIDUE, localize it with t
 ### Missing Direction journal integrity regression
 
 Complete the Pattern Site prerequisites for MISSING DIRECTION without recording the secret. With a valid indexed Overworld Pattern Site and all three echoes plus the afterimage recorded, `/archivejournal` must show READY in the Overworld. Remove any one stored Pattern Site coordinate or clear the unlock flag: the journal must show SITE DATA INVALID and must not advertise an actionable north approach. Restore valid coordinates, then test from another dimension: it must show RETURN TO THE OVERWORLD. Return to the Overworld and confirm READY again. After legitimately recording MISSING DIRECTION, the journal must continue to show RECORDED even if transient site data later becomes unavailable. This is display-state validation only; it must not clear or migrate the secret flag, echo progress, standard evidence, or ending state.
+
+
+## Sleep quiet-interval regression
+
+1. In an Overworld test world, create or wait for an active FOOTSTEP RESIDUE, localize it with the EMF Reader, then sleep while positioned within two blocks of its saved location. Confirm that the close-range response message, chime, and particles do not play during sleep.
+2. Repeat with the Pattern Site afterimage ready to trigger; sleeping within its radius must not emit the initial cue or its particle tail.
+3. Wake while remaining in range. The eligible one-shot response/afterimage may now trigger normally; confirm it is not lost merely because the player slept.
+4. Confirm that an active residue still expires according to world game time and is not extended by sleeping.
+5. Confirm that ordinary anomaly playtime does not advance during sleep and that no new random event is rolled from bed.
