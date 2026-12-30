@@ -41,6 +41,9 @@ public final class WorldAnomalyEvents {
             data.putBoolean("nullarchive_world_signal_active", false);
             data.putBoolean("nullarchive_world_signal_scanned", false);
         }
+        // Bedtime is a quiet interval for every player-facing anomaly cue, not
+        // only for new random rolls. Expiry above still follows world time.
+        if (player.isSleeping()) return;
         // A localized footstep residue has one final, optional close-range response.
         // It is deliberately separate from Field Recorder capture: the trace remains active
         // and can still be preserved normally after the player examines its exact location.
@@ -129,11 +132,6 @@ public final class WorldAnomalyEvents {
                 }
             }
         }
-
-        // Sleeping is a deliberate quiet interval: do not advance anomaly exposure or
-        // roll a new encounter while the player is in bed. Active residue expiry above
-        // still uses world time, so sleeping cannot extend a signal's lifetime.
-        if (player.isSleeping()) return;
 
         long played = data.getLong(PLAY_TIME) + 1L;
         data.putLong(PLAY_TIME, played);
