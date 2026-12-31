@@ -436,6 +436,9 @@ public final class ArchiveEvents {
             boolean activeFootstepResidue = data.getBoolean("nullarchive_world_signal_active")
                     && data.getInt("nullarchive_world_signal_type") == 0
                     && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires");
+            boolean footstepNearSite = footstepSiteValid
+                    && player.blockPosition().distSqr(new BlockPos(data.getInt("nullarchive_world_signal_x"),
+                            data.getInt("nullarchive_world_signal_y"), data.getInt("nullarchive_world_signal_z"))) <= 25.0;
             String footstepStatus = data.getBoolean("nullarchive_footsteps_recorded") ? "RECORDED"
                     : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
                     && !footstepSiteValid ? "SITE DATA INVALID — residue coordinates or dimension are missing"
@@ -449,8 +452,10 @@ public final class ArchiveEvents {
                     && footstepSiteValid && !data.getBoolean("nullarchive_footsteps_response_seen")
                     ? "LOCALIZED — return within two blocks of the last print"
                     : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
-                    && data.getBoolean("nullarchive_footsteps_response_seen") && footstepSiteValid
-                    ? "READY — use Null Shard on the last print"
+                    && data.getBoolean("nullarchive_footsteps_response_seen") && footstepNearSite
+                    ? "READY — use Null Shard on ground within three blocks of the print"
+                    : activeFootstepResidue && data.getBoolean("nullarchive_footsteps_response_seen")
+                    ? "RETURN TO THE LAST PRINT — stand within five blocks to index it"
                     : "LOCKED — wait for or locate a FOOTSTEP RESIDUE";
             player.displayClientMessage(Component.literal("THE LAST PRINT // " + footstepStatus
                     + " // Optional field record; does not affect the standard ending."), false);
