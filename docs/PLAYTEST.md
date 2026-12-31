@@ -1838,4 +1838,6 @@ public final class ArchiveEvents {
 
 ### Regression check — FOOTSTEP journal guidance across dimensions
 
+Also verify proximity accuracy: after the close-range response, move more than five blocks from the saved print. The journal must no longer say READY; it must instruct the player to return. Within five blocks, READY may appear and must describe the actual three-block interaction radius. This mirrors the server-side Null Shard handler's player and clicked-block distance checks.
+
 Trigger a FOOTSTEP RESIDUE and inspect `/archivejournal` before scanning: THE LAST PRINT must report that the active residue needs EMF localization. Scan it, then leave the Overworld through a portal before the 30-second signal expires; the journal must say to return to the Overworld rather than reporting LOCKED or READY. Return before expiry and approach within two blocks: the close-range response should update the journal to READY. Use the Null Shard to record THE LAST PRINT, then verify RECORDED remains visible after the temporary signal expires. An expired or non-footstep signal must never be shown as READY. This is a presentation/state regression only; it must not change signal lifetime, consume the shard, or alter the five-frequency and eight-clue indexes.
