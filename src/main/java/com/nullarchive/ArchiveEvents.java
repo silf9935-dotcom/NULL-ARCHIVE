@@ -433,20 +433,25 @@ public final class ArchiveEvents {
                     && data.contains("nullarchive_world_signal_z")
                     && net.minecraft.world.level.Level.OVERWORLD.location().toString().equals(
                             data.getString("nullarchive_world_signal_dimension"));
+            boolean activeFootstepResidue = data.getBoolean("nullarchive_world_signal_active")
+                    && data.getInt("nullarchive_world_signal_type") == 0
+                    && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires");
             String footstepStatus = data.getBoolean("nullarchive_footsteps_recorded") ? "RECORDED"
-                    : data.getBoolean("nullarchive_world_signal_active")
-                    && data.getInt("nullarchive_world_signal_type") == 0
-                    && data.getBoolean("nullarchive_world_signal_scanned")
+                    : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
                     && !footstepSiteValid ? "SITE DATA INVALID — residue coordinates or dimension are missing"
-                    : data.getBoolean("nullarchive_world_signal_active")
-                    && data.getInt("nullarchive_world_signal_type") == 0
-                    && data.getBoolean("nullarchive_world_signal_scanned")
-                    && data.getBoolean("nullarchive_footsteps_response_seen")
+                    : activeFootstepResidue && !data.getBoolean("nullarchive_world_signal_scanned")
+                    ? "ACTIVE — localize the residue with the EMF Reader"
+                    : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
                     && footstepSiteValid
-                    && net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
-                    && player.level().getGameTime() < data.getLong("nullarchive_world_signal_expires")
+                    && !net.minecraft.world.level.Level.OVERWORLD.equals(player.level().dimension())
+                    ? "RETURN TO THE OVERWORLD — the localized residue is still active"
+                    : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
+                    && footstepSiteValid && !data.getBoolean("nullarchive_footsteps_response_seen")
+                    ? "LOCALIZED — return within two blocks of the last print"
+                    : activeFootstepResidue && data.getBoolean("nullarchive_world_signal_scanned")
+                    && data.getBoolean("nullarchive_footsteps_response_seen") && footstepSiteValid
                     ? "READY — use Null Shard on the last print"
-                    : "LOCKED — localize FOOTSTEP RESIDUE, then return to its exact position";
+                    : "LOCKED — wait for or locate a FOOTSTEP RESIDUE";
             player.displayClientMessage(Component.literal("THE LAST PRINT // " + footstepStatus
                     + " // Optional field record; does not affect the standard ending."), false);
             String nextStep;
@@ -1830,3 +1835,7 @@ public final class ArchiveEvents {
         }
     }
 }
+
+### Regression check — FOOTSTEP journal guidance across dimensions
+
+Trigger a FOOTSTEP RESIDUE and inspect `/archivejournal` before scanning: THE LAST PRINT must report that the active residue needs EMF localization. Scan it, then leave the Overworld through a portal before the 30-second signal expires; the journal must say to return to the Overworld rather than reporting LOCKED or READY. Return before expiry and approach within two blocks: the close-range response should update the journal to READY. Use the Null Shard to record THE LAST PRINT, then verify RECORDED remains visible after the temporary signal expires. An expired or non-footstep signal must never be shown as READY. This is a presentation/state regression only; it must not change signal lifetime, consume the shard, or alter the five-frequency and eight-clue indexes.
