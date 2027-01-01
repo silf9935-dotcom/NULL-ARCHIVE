@@ -807,6 +807,9 @@ public final class ArchiveEvents {
         CompoundTag data = player.getPersistentData();
 
                 if (!data.contains("nullarchive_facility_x") || !data.getString("nullarchive_facility_dimension").equals(player.level().dimension().location().toString())) return;
+        // Sleep is a quiet interval for facility ambience too. Keep pending Observer
+        // beats and room mutations untouched; they resume naturally after waking.
+        if (player.isSleeping()) return;
         int phase = data.getInt(PHASE_KEY);
         if (phase < 2) return;
         long now = player.level().getGameTime();
